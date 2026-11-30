@@ -1,0 +1,359 @@
+================================================================================
+
+   PROJECT DOCUMENTATION: AWS BLUE/GREEN DEPLOYMENT WITH CANARY TRAFFIC SHIFT
+
+================================================================================
+
+
+
+1. PROJECT OVERVIEW & ARCHITECTURE
+
+--------------------------------------------------------------------------------
+
+Objective:
+
+  Deploy two identical, isolated production environments — Blue (Version 1 / 
+
+  Live) and Green (Version 2 / New Release) — behind an AWS Application Load 
+
+  Balancer (ALB) to achieve zero-downtime deployments, controlled Canary 
+
+  testing (80/20 traffic split), and instant rollback capability.
+
+
+
+Architecture Traffic Flow:
+
+                          [ Internet Users ]
+
+                                  |
+
+                                  v
+
+                     [ Internet Gateway (BG-IGW) ]
+
+                                  |
+
+                                  v
+
+               [ Application Load Balancer (BlueGreen-ALB) ]
+
+                    (Listener: HTTP Port 80 | SG: Web-SG)
+
+                         /                     \
+
+                        / (Weight: 80% -> 0%)   \ (Weight: 20% -> 100%)
+
+                       v                         v
+
+            [ Target Group: TG-Blue ]   [ Target Group: TG-Green ]
+
+                       |                         |
+
+                       v                         v
+
+            [ Subnet: Public-1 (1a) ]   [ Subnet: Public-2 (1b) ]
+
+            [ EC2: Blue-Server (V1) ]   [ EC2: Green-Server (V2) ]
+
+            <----------------- VPC: BG-VPC (10.0.0.0/16) ----------------->
+
+
+
+
+
+2. TASK 1: MULTI-AZ VPC NETWORKING FOUNDATION
+
+--------------------------------------------------------------------------------
+
+[Step 1: Create Custom VPC]
+
+- Service      : VPC -> Your VPCs -> Create VPC (Select "VPC only")
+
+- Name Tag     : BG-VPC
+
+- IPv4 CIDR    : 10.0.0.0/16
+
+- IPv6 CIDR    : No IPv6 CIDR block
+
+
+
+[Step 2: Create Two Public Subnets Across Different Availability Zones]
+
+- Service      : VPC -> Subnets -> Create subnet (VPC: BG-VPC)
+
+- Subnet 1     : Name: Public-1 | AZ: us-east-1a | IPv4 CIDR: 10.0.1.0/24
+
+- Subnet 2     : Name: Public-2 | AZ: us-east-1b | IPv4 CIDR: 10.0.2.0/24
+
+  (Note: Application Load Balancers require at least two subnets in distinct AZs.)
+
+
+
+[Step 3: Enable Auto-Assign Public IPv4 (Crucial)]
+
+- Select Public-1 -> Actions -> Edit subnet settings -> Check "Enable 
+
+  auto-assign public IPv4 address" -> Save.
+
+- Repeat the exact same setting for Public-2.
+
+
+
+[Step 4: Internet Gateway & Route Table Configuration]
+
+- Internet Gateway : VPC -> Internet gateways -> Create internet gateway 
+
+                     (`BG-IGW`) -> Actions -> Attach to VPC (`BG-VPC`).
+
+- Route Table      : VPC -> Route tables -> Create route table (`BG-RT` in 
+
+                     `BG-VPC`).
+
+- Add Internet Route: Select `BG-RT` -> Routes -> Edit routes -> Add route:
+
+                        Destination: 0.0.0.0/0  |  Target: Internet Gateway (BG-IGW)
+
+- Subnet Associations: Select `BG-RT` -> Subnet associations -> Edit subnet 
+
+                       associations -> Select both `Public-1` and `Public-2` -> Save.
+
+
+
+
+
+3. TASK 2: THE "BLUE" ENVIRONMENT (VERSION 1 — LIVE PRODUCTION)
+
+--------------------------------------------------------------------------------
+
+[EC2 Instance & Security Group Configuration]
+
+- Service        : EC2 -> Instances -> Launch instances
+
+- Name           : Blue-Server
+
+- AMI            : Amazon Linux 2023 (64-bit x86)
+
+- Instance Type  : t3.micro
+
+- Key Pair       : Proceed without a key pair
+
+- Network        : VPC: BG-VPC | Subnet: Public-1 (us-east-1a) | Auto-assign IP: Enable
+
+- Security Group : Create new security group named `Web-SG`
+
+                     * Rule 1: SSH (TCP 22)  | Source: Anywhere (0.0.0.0/0)
+
+                     * Rule 2: HTTP (TCP 80) | Source: Anywhere (0.0.0.0/0)
+
+- Storage        : 8 GiB gp3 root volume
+
+
+
+[User Data Automation Script (Blue-Server)]
+
+#!/bin/bash
+
+yum update -y
+
+yum install -y httpd
+
+systemctl start httpd
+
+systemctl enable httpd
+
+echo '<html><body style="background-color:blue; color:white"><h1>🟦 VERSION 1 (BLUE)</h1></body></html>' > /var/www/html/index.html
+
+
+
+
+
+4. TASK 3: THE "GREEN" ENVIRONMENT (VERSION 2 — NEW RELEASE)
+
+--------------------------------------------------------------------------------
+
+[EC2 Instance Configuration]
+
+- Service        : EC2 -> Instances -> Launch instances
+
+- Name           : Green-Server
+
+- AMI            : Amazon Linux 2023 (64-bit x86)
+
+- Instance Type  : t3.micro
+
+- Key Pair       : Proceed without a key pair
+
+- Network        : VPC: BG-VPC | Subnet: Public-2 (us-east-1b) | Auto-assign IP: Enable
+
+- Security Group : Select existing security group -> `Web-SG`
+
+- Storage        : 8 GiB gp3 root volume
+
+
+
+[User Data Automation Script (Green-Server)]
+
+#!/bin/bash
+
+yum update -y
+
+yum install -y httpd
+
+systemctl start httpd
+
+systemctl enable httpd
+
+echo '<html><body style="background-color:green; color:white"><h1>🟩 VERSION 2 (GREEN)</h1></body></html>' > /var/www/html/index.html
+
+
+
+
+
+5. TASK 4: TARGET GROUPS CONFIGURATION
+
+--------------------------------------------------------------------------------
+
+[Target Group 1: TG-Blue]
+
+- Service          : EC2 -> Target Groups -> Create target group
+
+- Target Type      : Instances
+
+- Name             : TG-Blue
+
+- Protocol / Port  : HTTP : 80 (IPv4, HTTP1)
+
+- VPC              : BG-VPC
+
+- Health Checks    : Protocol: HTTP | Path: / | Healthy threshold: 5 | Code: 200
+
+- Registered Target: Blue-Server (Port 80)
+
+
+
+[Target Group 2: TG-Green]
+
+- Service          : EC2 -> Target Groups -> Create target group
+
+- Target Type      : Instances
+
+- Name             : TG-Green
+
+- Protocol / Port  : HTTP : 80 (IPv4, HTTP1)
+
+- VPC              : BG-VPC
+
+- Health Checks    : Protocol: HTTP | Path: / | Healthy threshold: 5 | Code: 200
+
+- Registered Target: Green-Server (Port 80)
+
+
+
+
+
+6. TASK 5: APPLICATION LOAD BALANCER (ALB)
+
+--------------------------------------------------------------------------------
+
+- Service          : EC2 -> Load Balancers -> Create load balancer -> ALB
+
+- Name             : BlueGreen-ALB
+
+- Scheme           : Internet-facing (IPv4)
+
+- Network Mapping  : VPC: BG-VPC
+
+                     * us-east-1a -> Public-1 (10.0.1.0/24)
+
+                     * us-east-1b -> Public-2 (10.0.2.0/24)
+
+- Security Group   : Web-SG (Deselect default VPC security group)
+
+- Listener Routing : Protocol HTTP (Port 80) -> Forward to `TG-Blue` (100%)
+
+- Status Check     : Wait until ALB state transitions from `Provisioning` to `Active`.
+
+
+
+
+
+7. TASK 6: CANARY TRAFFIC SHIFT & FULL PRODUCTION CUTOVER
+
+--------------------------------------------------------------------------------
+
+[Phase 1: Baseline Verification (100% Blue)]
+
+- Opened ALB DNS endpoint in browser:
+
+  http://bluegreen-alb-1057275538.us-east-1.elb.amazonaws.com
+
+- Verified output: Solid blue page displaying "VERSION 1 (BLUE)" across multiple 
+
+  page refreshes.
+
+
+
+[Phase 2: Canary Deployment Split (80% Blue / 20% Green)]
+
+- Navigated to: BlueGreen-ALB -> Listeners and rules -> Select HTTP:80 -> 
+
+  Manage rules -> Edit rules (Default rule).
+
+- Updated Weighted Target Groups under Forward action:
+
+    * TG-Blue  : Weight = 80 (80%)
+
+    * TG-Green : Weight = 20 (20%)
+
+- Saved changes and waited 30–60 seconds for rule propagation.
+
+- Verification: Repeatedly refreshed the ALB DNS URL; ~80% of requests served 
+
+  "VERSION 1 (BLUE)" and ~20% served "VERSION 2 (GREEN)".
+
+
+
+[Phase 3: Full Production Cutover (0% Blue / 100% Green)]
+
+- Once Version 2 (Green) was verified healthy with zero errors, edited the 
+
+  HTTP:80 listener rule again:
+
+    * TG-Blue  : Weight = 0   (0%)
+
+    * TG-Green : Weight = 100 (100%)
+
+- Saved changes.
+
+- Final Verification: 100% of browser requests now load the solid green page 
+
+  displaying "VERSION 2 (GREEN)" with zero application downtime.
+
+  (Note: TG-Blue remains on standby for an instant 100% rollback if needed.)
+
+
+
+
+
+8. KEY INTERVIEW TAKEAWAYS FROM THIS PROJECT
+
+--------------------------------------------------------------------------------
+
+1. Blue/Green vs. Canary: Blue/Green maintains two separate identical 
+
+   environments for instant cutover/rollback, while weighted ALB target groups 
+
+   allow a gradual Canary rollout (80/20) to minimize blast radius.
+
+2. Multi-AZ Requirement: AWS Application Load Balancers require at least two 
+
+   public subnets across two different Availability Zones for high availability.
+
+3. Decoupled Architecture: Target groups decouple backend EC2 instances from 
+
+   the Load Balancer, allowing seamless traffic shifting without changing the 
+
+   public DNS endpoint used by customers.
+
+================================================================================

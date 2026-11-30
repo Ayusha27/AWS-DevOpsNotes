@@ -1,0 +1,383 @@
+================================================================================
+
+           DOCKER & CONTAINERIZATION NOTES — DAY 01 (07.10.2026)
+
+================================================================================
+
+
+
+1. WHAT IS DOCKER? (CORE CONCEPTS & ANALOGY)
+
+--------------------------------------------------------------------------------
+
+Definition:
+
+  Docker is a containerization platform that allows developers to package 
+
+  applications along with all their libraries, dependencies, runtime, and 
+
+  configurations into lightweight, portable containers.
+
+
+
+Real-Life Analogy (The Lunchbox):
+
+  Just like a lunchbox packs food, spoon, napkin, and water together so you 
+
+  have everything needed wherever you go, a Docker Container bundles:
+
+    Docker Container
+
+    ├── Application Code
+
+    ├── Libraries
+
+    ├── Dependencies
+
+    ├── Runtime
+
+    └── Configuration
+
+
+
+Why Was Docker Created? ("It Works on My Machine" Problem)
+
+  - Before Docker:
+
+      Developer Laptop (Works) -> Testing Server (Fails due to missing 
+
+      libraries, OS mismatches, or dependency version conflicts).
+
+  - After Docker:
+
+      Build Once -> Package into Container -> Run Anywhere (Consistent across 
+
+      Dev, QA, and Production).
+
+
+
+Monolithic vs. Containerized Microservices:
+
+  - Monolithic Architecture: Everything runs tightly coupled as a single unit; 
+
+    library conflicts or a single failure can impact the entire app.
+
+  - Containerized Architecture: Applications run isolated with their own 
+
+    dedicated dependencies, sharing only the underlying Host OS Kernel.
+
+  - Common Companion Tool: Redis (in-memory data store used for caching and 
+
+    session/memory management).
+
+
+
+Real-World Industry Usage:
+
+  - Netflix (Microservices at scale), Spotify, Paytm, Swiggy.
+
+
+
+
+
+2. DOCKER VS. VIRTUAL MACHINES (VM) — INTERVIEW COMPARISON
+
+--------------------------------------------------------------------------------
+
+  Feature        | Docker Containers           | Virtual Machines (VMs)
+
+  ---------------|-----------------------------|-----------------------------
+
+  Architecture   | Shares Host OS Kernel       | Includes full Guest OS +
+
+                 | (via Docker Engine)         | Hypervisor per VM
+
+  Startup Time   | Seconds                     | Minutes
+
+  Image Size     | Megabytes (MBs)             | Gigabytes (GBs)
+
+  Resource Usage | Low (Lightweight)           | High (Heavy CPU/RAM overhead)
+
+  Performance    | Near-native / Fast          | Slower (Hypervisor layer)
+
+  Portability    | Very High                   | Medium
+
+
+
+
+
+3. DOCKER ARCHITECTURE & CORE COMPONENTS
+
+--------------------------------------------------------------------------------
+
+  [ Docker CLI / Client ]  --->  [ Docker Daemon (dockerd) ]  --->  [ Host Kernel ]
+
+   (docker run/pull/ps)           ├── Manages Images
+
+                                  ├── Manages Containers
+
+                                  ├── Manages Networks
+
+                                  └── Manages Volumes
+
+
+
+1. Docker Client (CLI) : User interface where commands (e.g., `docker run`) 
+
+                         are executed.
+
+2. Docker Daemon       : Background service (`dockerd`) that builds, runs, and 
+
+                         manages containers, images, networks, and volumes.
+
+3. Docker Images       : Lightweight, read-only blueprints/templates containing 
+
+                         app code + dependencies (e.g., `ubuntu`, `nginx`, 
+
+                         `hello-world`). Stored in registries like Docker Hub.
+
+4. Docker Containers   : Runnable, isolated instances created from a Docker 
+
+                         Image (1 Image -> Many Containers).
+
+
+
+
+
+4. DOCKER INSTALLATION & VERIFICATION (UBUNTU / EC2 / KILLERCODA)
+
+--------------------------------------------------------------------------------
+
+(Note: Killercoda comes with Docker pre-installed.)
+
+
+
+1. Update package index:
+
+   sudo apt update
+
+
+
+2. Install Docker:
+
+   sudo apt install docker.io -y
+
+
+
+3. Verify installation:
+
+   docker --version
+
+
+
+4. Run first verification container:
+
+   docker run hello-world
+
+   Flow: Client -> Daemon -> Pulls `hello-world` from Docker Hub -> Creates 
+
+         Container -> Prints "Hello from Docker!" -> Exits cleanly.
+
+
+
+
+
+5. WORKING WITH DOCKER IMAGES & CONTAINERS (ESSENTIAL COMMANDS)
+
+--------------------------------------------------------------------------------
+
+[Image Management]
+
+- List downloaded images        : docker images
+
+- Download image without running: docker pull ubuntu
+
+                                  docker pull nginx
+
+- Remove an image               : docker rmi <image_name_or_id>
+
+  * Troubleshooting Rule: If `docker rmi nginx` throws a "conflict: unable to 
+
+    remove repository reference... container is using its referenced image" 
+
+    error, remove the stopped container FIRST (`docker rm <container_id>`), 
+
+    then remove the image (`docker rmi nginx`). Avoid `-f` unless necessary.
+
+
+
+[Container Lifecycle States]
+
+  docker pull  --->  Created  --->  Running / Started  --->  Stopped / Exited  --->  Removed
+
+                                       |         ^
+
+                                       v         |
+
+                                    Paused <--- (docker pause / unpause)
+
+
+
+[Container Management Commands]
+
+- View ONLY running containers  : docker ps
+
+- View ALL containers (incl. stopped/exited): docker ps -a
+
+- Create & run container        : docker run ubuntu
+
+                                  (Exits immediately if no foreground process runs)
+
+- Assign custom container name  : docker run --name hello101 hello-world
+
+- Stop a running container      : docker stop <container_id_or_name>
+
+- Start a stopped container     : docker start <container_id_or_name>
+
+  (Tip: You only need the first 4–5 characters of a Container ID, e.g., `85c78`.)
+
+- Remove a stopped container    : docker rm <container_id_or_name>
+
+                                  (e.g., docker rm hello101)
+
+
+
+
+
+6. DETACHED MODE (-d), PORT MAPPING (-p) & INTERACTIVE MODE (-it)
+
+--------------------------------------------------------------------------------
+
+[Running Web Servers in Background (-d) with Port Mapping (-p)]
+
+- Running `docker run nginx` directly attaches to your terminal ("sticks").
+
+- Use `-d` (Detached mode) to run in background and `-p HostPort:ContainerPort` 
+
+  to expose the service externally:
+
+
+
+  Example 1 — Deploy Nginx on Port 80:
+
+    docker run -d -p 80:80 nginx
+
+    Verify: docker ps  ->  Access in browser: http://<SERVER-IP>
+
+
+
+  Example 2 — Deploy Apache (httpd) on Port 8080 (or 81):
+
+    docker run -d -p 8080:80 httpd
+
+    Verify: docker ps  ->  Access in browser: http://<SERVER-IP>:8080
+
+    (Note: Each container on the same host must use a unique Host Port.)
+
+
+
+[Interactive Terminal Access (-it) & Executing Inside Running Containers]
+
+- `-i` : Interactive (keeps STDIN open)
+
+- `-t` : Pseudo-TTY (allocates a terminal prompt)
+
+
+
+1. Launch an Ubuntu container and enter its shell immediately:
+
+   docker run -it ubuntu
+
+   - Inside container, standard Linux commands work:
+
+     ls
+
+     cd /etc && cat os-release
+
+   - Type `exit` to leave (stops the container).
+
+
+
+2. Run a container in the background for a timed task:
+
+   docker run -d ubuntu sleep 50
+
+   (Runs in background for 50 seconds, then stops automatically.)
+
+
+
+3. Enter an ALREADY running background container:
+
+   docker exec -it <container_id_or_name> bash
+
+   (e.g., docker exec -it f0b28 bash)
+
+
+
+
+
+7. HOMEWORK ASSIGNMENT & PRACTICAL TASK SOLUTIONS
+
+--------------------------------------------------------------------------------
+
+[Practical Task 1: Create a container named `student1` using the `ubuntu` image]
+
+- To create and enter interactively:
+
+  docker run -it --name student1 ubuntu
+
+- Or to create and keep running in the background:
+
+  docker run -dit --name student1 ubuntu
+
+
+
+[Theory Homework Answers]
+
+1. Define Docker:
+
+   An open-source containerization platform that packages applications and all 
+
+   their dependencies into lightweight, portable containers that run 
+
+   consistently across any environment.
+
+
+
+2. Define Container:
+
+   A lightweight, standalone, executable runtime instance of a Docker image 
+
+   that isolates the application process while sharing the host OS kernel.
+
+
+
+3. Define Image:
+
+   A read-only, immutable template/blueprint containing application code, 
+
+   libraries, runtime, and system tools needed to create Docker containers.
+
+
+
+4. Docker vs. VM:
+
+   Docker containers share the host OS kernel, take MBs of space, and boot in 
+
+   seconds with minimal overhead. VMs run a full Guest OS on top of a 
+
+   Hypervisor, take GBs of space, and require minutes to boot.
+
+
+
+5. Explain Docker Architecture:
+
+   Follows a Client-Server model: The Docker Client (CLI) sends commands via 
+
+   REST API to the Docker Daemon (`dockerd`), which pulls/builds Docker Images 
+
+   from a Registry (Docker Hub) and runs them as isolated Containers on top of 
+
+   the Host OS Kernel.
+
+================================================================================

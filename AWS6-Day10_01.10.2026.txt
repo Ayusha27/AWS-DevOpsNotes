@@ -1,0 +1,293 @@
+================================================================================
+
+           AWS CLOUD NOTES — DAY 06 (05.10.2026)
+
+================================================================================
+
+
+
+1. AUTO SCALING GROUP (ASG) & LAUNCH TEMPLATES
+
+--------------------------------------------------------------------------------
+
+[What is an Auto Scaling Group?]
+
+- Automatically launches or terminates EC2 instances based on traffic demand 
+
+  and health checks, ensuring high availability and fault tolerance.
+
+
+
+[Step 1: Create a Launch Template]
+
+1. Navigate to EC2 -> Launch Templates -> Create launch template (e.g., `pro-AS`).
+
+2. Configure core blueprint settings:
+
+   - OS / AMI       : Ubuntu
+
+   - Instance Type  : t2.micro / t3.micro
+
+   - Key Pair       : Select existing `.pem` key pair
+
+   - Network/Subnet : Leave Subnet empty ("Don't include in launch template") 
+
+                      so the ASG can distribute instances across multiple AZs.
+
+   - Security Group : Allow SSH (22) and HTTP (80).
+
+3. Expand **Advanced details** -> Scroll to **User data** -> Paste bootstrap 
+
+   shell script to install dependencies automatically at boot:
+
+
+
+   #!/bin/bash
+
+   sudo apt update
+
+   sudo apt install apache2 -y
+
+   sudo apt install -y default-jdk
+
+   git clone https://github.com/thawaresameer715-cyber/qs-website_docker-compose.git
+
+
+
+4. Click **Create launch template**.
+
+
+
+[Step 2: Create Auto Scaling Group]
+
+1. Navigate to EC2 -> Auto Scaling Groups -> Create Auto Scaling group.
+
+2. Select the Launch Template created above (`pro-AS`) -> Version: `Default`.
+
+3. Network Configuration:
+
+   - Select VPC and choose a **minimum of 2 Availability Zones** (Industry best 
+
+     practice for high availability).
+
+4. Resilience & Health Checks (IMPORTANT):
+
+   - Check **Enable zonal shift** (Application Recovery Controller - ARC): 
+
+     Automatically shifts new instance launches toward healthy AZs during an 
+
+     Availability Zone impairment.
+
+   - Health check behavior: Select **Replace unhealthy**.
+
+5. Group Size & Scaling Limits:
+
+   - Desired capacity : 2 (ASG immediately launches 2 EC2 instances)
+
+   - Minimum capacity : 1 or 2
+
+   - Maximum capacity : 5 (Scales up to 5 servers under heavy load)
+
+6. Notifications:
+
+   - Skip **SNS (Simple Notification Service)** — paid notification service.
+
+7. Review and click **Create Auto Scaling group**.
+
+8. Verify in EC2 -> Instances: Confirm 2 Ubuntu instances are running.
+
+
+
+
+
+2. AMAZON VPC (VIRTUAL PRIVATE CLOUD) ARCHITECTURE
+
+--------------------------------------------------------------------------------
+
+*CRITICAL RULE*: NEVER delete the AWS Default VPC or Default Subnets!
+
+
+
+[Creating a Production Multi-AZ VPC ("VPC and more")]
+
+1. Navigate to VPC -> Your VPCs -> Create VPC -> Select **VPC and more**.
+
+2. Name tag auto-generation: `project-vpc`
+
+3. Availability Zones (AZs): `2`
+
+4. Number of public subnets  : `2` (1 per AZ)
+
+5. Number of private subnets : `2` (1 per AZ)
+
+6. NAT Gateways: `In 1 AZ` or `1 per AZ` (Best practice: 1 NAT Gateway per AZ 
+
+   for full AZ independence).
+
+7. Click **Create VPC** (Wait a few minutes for NAT Gateways to activate).
+
+
+
+[Core VPC Components — Interview Concepts]
+
+- Internet Gateway (IGW): Attached to the VPC to allow communication between 
+
+  resources in **Public Subnets** and the outside internet.
+
+- NAT Gateway: Placed inside a **Public Subnet** (with an Elastic IP) so 
+
+  backend servers inside **Private Subnets** can initiate outbound internet 
+
+  traffic (e.g., `apt update`, downloading patches) without exposing them to 
+
+  inbound internet connections.
+
+- Route Tables: Virtual routing rules that determine where network traffic from 
+
+  each subnet is directed:
+
+    * Public Subnet Route Table  -> Routes `0.0.0.0/0` to Internet Gateway (`igw-...`).
+
+    * Private Subnet Route Table -> Routes `0.0.0.0/0` to NAT Gateway (`nat-...`).
+
+
+
+[How to Safely Delete a Custom VPC (Cost-Saving Cleanup)]
+
+- NAT Gateways and Elastic IPs are billed hourly and block VPC deletion.
+
+- Deletion Order:
+
+  1. Delete any running EC2 instances / Load Balancers inside the VPC.
+
+  2. Go to VPC -> **NAT Gateways** -> Delete NAT Gateway(s) -> Wait until `Deleted`.
+
+  3. Go to VPC -> **Elastic IPs** -> Release the unassociated Elastic IPs.
+
+  4. Go to VPC -> **Your VPCs** -> Select `project-vpc` -> Actions -> Delete VPC.
+
+
+
+
+
+3. PRODUCTION ARCHITECTURE DIAGRAM (PROJECT SUBMISSION)
+
+--------------------------------------------------------------------------------
+
+Goal: Access Apache web servers in Private Subnets via an Application Load 
+
+      Balancer (ALB) in Public Subnets.
+
+
+
+                     [ Internet Users ]
+
+                             |
+
+                             v
+
+                 [ Internet Gateway (IGW) ]
+
+                             |
+
+        +--------------------+--------------------+
+
+        |               VPC (project-vpc)         |
+
+        |                                         |
+
+        |  [ Public Subnet 1 ] [ Public Subnet 2] |
+
+        |     (NAT GW)   (Application Load) (NAT) |
+
+        |                   (Balancer)            |
+
+        |                    /       \            |
+
+        |                   v         v           |
+
+        |  [ Private Subnet 1] [Private Subnet 2] |
+
+        |   [EC2: Apache2]      [EC2: Apache2]    |
+
+        |   <--- Auto Scaling Group (Min 2) --->  |
+
+        +-----------------------------------------+
+
+
+
+
+
+4. AMAZON ROUTE 53 (DNS MANAGEMENT)
+
+--------------------------------------------------------------------------------
+
+- What is Route 53? : AWS's scalable cloud Domain Name System (DNS) web service.
+
+- Default DNS Port  : **Port 53** (TCP/UDP).
+
+- Free Tier Note    : Route 53 Hosted Zones and domain registrations are **paid** 
+
+                      services (not covered under AWS Free Tier).
+
+
+
+[Connecting an External Domain (e.g., Hostinger) to AWS Route 53]
+
+1. Navigate to Route 53 -> Hosted zones -> Create hosted zone.
+
+2. Enter your purchased Domain name (e.g., `myexamplewebsite.xyz`) -> Public 
+
+   hosted zone -> Create.
+
+3. AWS generates 4 **NS (Name Server)** records (e.g., `ns-579.awsdns-08.net`).
+
+4. Log into your external registrar (Hostinger) -> DNS / Nameservers settings -> 
+
+   Replace default nameservers with the 4 AWS Route 53 NS records.
+
+5. Create an **A Record** (Alias) in Route 53 pointing your domain to your 
+
+   Application Load Balancer or EC2 Public IP.
+
+
+
+
+
+5. BLUE-GREEN DEPLOYMENT STRATEGY (INTERVIEW & PROJECT TOPIC)
+
+--------------------------------------------------------------------------------
+
+[What is Blue-Green Deployment?]
+
+- A zero-downtime release strategy that runs two identical production 
+
+  environments side by side:
+
+    * **Blue Environment**  : Currently live production version serving user traffic.
+
+    * **Green Environment** : Exact replica running the new application version.
+
+
+
+[How It Works]
+
+1. Deploy and thoroughly test the new code on the **Green** environment while 
+
+   users continue using **Blue** uninterrupted.
+
+2. Once verified, switch traffic routing at the **Load Balancer (ALB)** or 
+
+   **Route 53 DNS** level from Blue -> Green.
+
+3. Instant Rollback: If any bug or issue appears on Green, immediately switch 
+
+   traffic back to Blue with zero downtime.
+
+
+
+[Additional Practice Resource]
+
+- KodeKloud Cloud & DevOps Hands-On Projects (AWS Cloud Labs).
+
+================================================================================
