@@ -1,0 +1,134 @@
+================================================================================
+MODULE: AWS CLOUD ARCHITECTURE CAPSTONE (HIGH-AVAILABILITY MULTI-TIER SETUP)
+DATE: November 19, 2026
+TOPIC: Custom VPC, NAT Gateway, Bastion Host, Auto Scaling Group & ALB
+================================================================================
+
+1. ARCHITECTURE OVERVIEW & KEY CONCEPTS
+--------------------------------------------------------------------------------
+- Objective:
+  Build a fault-tolerant, multi-AZ AWS production architecture where web servers
+  reside securely inside Private Subnets (isolated from direct internet access),
+  receive outbound internet access via a NAT Gateway, are administered via a
+  Public Bastion Host, scale automatically via an Auto Scaling Group, and serve
+  public traffic through an Internet-facing Application Load Balancer (ALB).
+
+- Why Public vs. Private Subnets Matter Here:
+  * Public Subnets  : Connected to an Internet Gateway (IGW). Hosts the
+                      Internet-facing ALB (to receive user traffic) and the
+                      Bastion Host (jump box for admin SSH access).
+  * Private Subnets : No direct IGW route. Hosts the backend Apache2 EC2
+                      instances (`private-1`, `private-2`). Outbound internet
+                      traffic (`0.0.0.0/0` for `apt update` / `apt install`)
+                      routes through the NAT Gateway.
+
+
+2. COMPLETE 23-STEP IMPLEMENTATION GUIDE
+--------------------------------------------------------------------------------
+
+PHASE 1: CUSTOM VPC & ROUTING (`project-vpc`)
+1. Go to AWS Console -> VPC -> Create VPC -> select **VPC and more**.
+2. Configure VPC settings (do NOT modify the default VPC):
+   - Name tag auto-generation : `project-vpc`
+   - IPv4 CIDR block          : Keep default (`10.0.0.0/16`)
+   - Availability Zones (AZs) : `2`
+   - Number of public subnets : `2`
+   - Number of private subnets: `2`
+   - NAT gateways             : `Regional`
+   - VPC endpoints            : `S3 Gateway`
+   - Click **Create VPC**.
+3. Go to VPC -> Internet gateways and ensure only `project-vpc-igw` is attached
+   to `project-vpc` (delete any manually created unattached IGWs).
+4. Go to VPC -> Route tables -> open the private route table -> confirm
+   `0.0.0.0/0` routes to `nat-...` (NAT Gateway) and both private subnets are
+   associated.
+
+PHASE 2: LAUNCH TEMPLATE & AUTO SCALING GROUP (`Proj-aws-AS`)
+5. Go to EC2 -> Auto Scaling Groups -> Create Auto Scaling group -> click
+   **Create a launch template**.
+6. Configure Launch Template (`proj-aws-temp`):
+   - Name & Description : `proj-aws-temp`
+   - AMI                : Ubuntu
+   - Instance type      : `t3.micro`
+   - Key pair           : Select your `.pem` key pair (e.g., `mumbai-key123`)
+   - Subnet             : Leave as **Don't include in launch template**
+7. Under Security Group:
+   - Select **Create security group** -> Name & Description: `proj-aws-SG1`
+   - VPC: Select `project-vpc`
+   - Inbound rules:
+     * Custom TCP | Port `22` (SSH)  | Source `0.0.0.0/0`
+     * Custom TCP | Port `80` (HTTP) | Source `0.0.0.0/0`
+   - Click **Create launch template**.
+8. Back in **Create Auto Scaling group**:
+   - Name            : `Proj-aws-AS`
+   - Launch template : `proj-aws-temp`
+   - VPC             : `project-vpc`
+   - Subnets         : Select the **2 private subnets**
+9. Configure Health Checks:
+   - Keep **No load balancer** (attached later)
+   - Enable **Replace unhealthy instances**
+   - Set **Health check grace period** to `300` seconds
+10. Configure Group Size & Scaling Policy:
+    - Desired capacity = `2`, Min desired = `2`, Max = `5`
+    - Select **Target tracking scaling policy** (Average CPU utilization,
+      Target value = `70`)
+    - Skip notifications and tags -> Click **Create Auto Scaling group**.
+11. Go to EC2 -> Instances, verify the 2 newly launched instances have only
+    Private IPs (no Public IP), and rename them `private-1` and `private-2`.
+
+PHASE 3: BASTION HOST & PRIVATE SERVER CONFIGURATION
+12. Go to EC2 -> Instances -> **Launch instance**:
+    - Name          : `BASTIAN HOST`
+    - AMI           : Ubuntu | Instance type: `t3.micro` | Key pair: same `.pem`
+13. Under Network settings:
+    - VPC                  : `project-vpc`
+    - Subnet               : Select a **public subnet** (`project-vpc-subnet-public1-...`)
+    - Auto-assign public IP: **Enable**
+    - Security group       : Select existing security group `proj-aws-SG1`
+    - Click **Launch instance**.
+14. SSH into `BASTIAN HOST` from your local terminal and set its hostname:
+      ssh -i your-key.pem ubuntu@<BASTION-PUBLIC-IP>
+      sudo hostnamectl set-hostname bastian-host
+15. From your local terminal (in the folder containing your `.pem` key), upload
+    the key to the Bastion Host:
+      scp -i your-key.pem your-key.pem ubuntu@<BASTION-PUBLIC-IP>:/home/ubuntu/
+    Verify upload on the Bastion Host using `ls`.
+16. On the Bastion Host, restrict key permissions and SSH into `private-1`:
+      chmod 400 your-key.pem
+      ssh -i your-key.pem ubuntu@<PRIVATE-1-IP>
+17. Install Apache2 on `private-1` (always run `apt update` first):
+      sudo apt update
+      sudo apt install -y apache2
+      exit
+18. Repeat Steps 16–17 on `private-2`:
+      ssh -i your-key.pem ubuntu@<PRIVATE-2-IP>
+      sudo apt update && sudo apt install -y apache2
+      exit
+
+PHASE 4: TARGET GROUP & APPLICATION LOAD BALANCER (ALB)
+19. Go to EC2 -> Target Groups -> **Create target group**:
+    - Target type : **Instances**
+    - Name        : `proj-aws-tg`
+    - VPC         : `project-vpc` -> Click **Next**
+    - Select only `private-1` and `private-2` -> Click **Include as pending below**
+    - Click **Create target group**.
+20. Go to EC2 -> Load Balancers -> **Create load balancer** -> **Application Load Balancer**:
+    - Scheme  : **Internet-facing**
+    - VPC     : `project-vpc`
+    - Subnets : Select the **2 public subnets** (`project-vpc-subnet-public1-...`
+                and `project-vpc-subnet-public2-...`)
+21. Configure ALB Security & Listener:
+    - Security group : Select `proj-aws-SG1` (unselect `default`)
+    - Listener       : `HTTP:80` -> Default action: **Forward to** `proj-aws-tg`
+    - Click **Create load balancer**.
+22. Attach Target Group to Auto Scaling Group:
+    - Go to EC2 -> Auto Scaling Groups -> `Proj-aws-AS` -> **Load balancing** ->
+      **Edit** -> Check **Application, Network or Gateway Load Balancer target groups** ->
+      Select `proj-aws-tg` -> Click **Update**.
+23. Verify Live Traffic via ALB:
+    - Wait for `private-1` and `private-2` to show **Healthy** in `proj-aws-tg`.
+    - Open `http://<ALB-DNS-NAME>` (e.g., `http://proj-lb-ayusha-1471696245.us-east-1.elb.amazonaws.com`)
+      in your browser -> Displays the **Apache2 Default Page ("It works!")**.
+================================================================================
+```[cite: 128]
+

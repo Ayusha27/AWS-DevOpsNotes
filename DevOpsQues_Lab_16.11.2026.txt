@@ -1,0 +1,131 @@
+================================================================================
+MODULE: DEVOPS PRACTICAL ASSESSMENT & LAB CHALLENGES
+DATE: November 16, 2026
+TOPIC: EC2 Inter-Server Connectivity, Git Merge Conflict, Custom Docker Image & Jenkins Freestyle Job
+================================================================================
+
+1. QUESTION 1: EC2 INTER-SERVER CONNECTIVITY CHECK
+--------------------------------------------------------------------------------
+Task:
+- Launch 2 EC2 instances in AWS and verify whether they can communicate with
+  each other.
+
+Steps & Commands:
+1. Launch two Ubuntu EC2 instances (`server-1` and `server-2`) inside the same
+   VPC.
+2. Configure Security Group inbound rules on `server-2` to allow:
+   - Custom ICMP - IPv4 (All ICMP) from `server-1`'s Private IP or Security Group
+     (required for `ping` to work).
+   - SSH (Port 22) if testing remote SSH login between instances.
+3. Connect to `server-1` and test connectivity using `server-2`'s Private IP:
+     ping -c 4 <SERVER_2_PRIVATE_IP>
+   - Receiving `4 packets transmitted, 4 received, 0% packet loss` confirms both
+     servers are communicating inside the VPC.
+
+
+2. QUESTION 2: GIT MERGE CONFLICT SIMULATION & MANUAL RESOLUTION
+--------------------------------------------------------------------------------
+Task:
+- Create a merge conflict between `main` and `dev`, resolve it manually, and
+  complete the merge.
+
+Step-by-Step Commands:
+1. Initialize a repository and create the initial commit on `main`:
+     mkdir git-conflict-demo && cd git-conflict-demo
+     git init -b main
+     echo "Initial content" > app.txt
+     git add app.txt
+     git commit -m "Initial commit on main"
+
+2. Create a `dev` branch and modify the same line in `app.txt`:
+     git checkout -b dev
+     echo "Update from dev branch" > app.txt
+     git add app.txt
+     git commit -m "Update app.txt on dev"
+
+3. Switch back to `main` and modify the exact same line differently:
+     git checkout main
+     echo "Update from main branch" > app.txt
+     git add app.txt
+     git commit -m "Update app.txt on main"
+
+4. Trigger the merge conflict:
+     git merge dev
+     # Output: CONFLICT (content): Merge conflict in app.txt
+
+5. Resolve manually in `vim app.txt`:
+   - File displays conflict markers:
+       <<<<<<< HEAD
+       Update from main branch
+       =======
+       Update from dev branch
+       >>>>>>> dev
+   - Remove the conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`), keep the
+     desired line(s), and save (`:wq!`).
+
+6. Stage the resolved file and complete the merge commit:
+     git add app.txt
+     git commit -m "Resolve merge conflict between main and dev"
+     git log --oneline --graph --all
+
+
+3. QUESTION 3: CUSTOM NGINX DOCKER IMAGE (`my-nginx:v1`)
+--------------------------------------------------------------------------------
+Task:
+- Create a `Dockerfile` for Nginx, copy a custom `index.html`, build the image
+  as `my-nginx:v1`, and run it.
+
+Step-by-Step Implementation (Verified from Terminal & Browser):
+1. Install Docker (if not already installed) and create project directory:
+     sudo apt update && sudo apt install -y docker.io
+     mkdir nginx-custom && cd nginx-custom
+
+2. Create custom `index.html`:
+     vim index.html
+     # Content: <h1>Welcome to Custom Nginx Image - v1</h1>
+
+3. Create `Dockerfile`:
+     vim Dockerfile
+
+     FROM nginx:latest
+     COPY index.html /usr/share/nginx/html/index.html
+     EXPOSE 80
+
+4. Build the custom image and run the container on host port `8080`:
+     sudo docker build -t my-nginx:v1 .
+     sudo docker run -d --name custom-nginx-web -p 8080:80 my-nginx:v1
+
+5. Verify deployment:
+   - Locally via CLI: `curl http://localhost:8080`
+   - Externally via Browser: Open `http://<EC2_PUBLIC_IP>:8080` (with inbound
+     port `8080` open in the EC2 Security Group) -> Displays:
+     "Welcome to Custom Nginx Image - v1"
+
+
+4. QUESTION 4: JENKINS FREESTYLE JOB (GITHUB CLONE & SHELL SCRIPT)
+--------------------------------------------------------------------------------
+Task:
+- Create a Jenkins Freestyle project that clones a GitHub repository, executes
+  a shell script, and prints `Build Successful`.
+
+Step-by-Step Configuration in Jenkins UI (`http://<JENKINS_IP>:8080`):
+1. New Item:
+   - Click **New Item** -> Enter job name (e.g., `github-freestyle-check`) ->
+     Select **Freestyle project** -> Click **OK**.
+2. Source Code Management (SCM):
+   - Select **Git**.
+   - Paste your GitHub Repository URL (e.g., `https://github.com/<username>/<repo>.git`).
+   - Set **Branch Specifier** to `*/main` (or `*/master`).
+3. Build Steps:
+   - Click **Add build step** -> Select **Execute shell**.
+   - Enter the shell commands:
+       ls -la
+       echo "Build Successful"
+4. Save & Run:
+   - Click **Save** -> Click **Build Now**.
+   - Open **Console Output** for Build `#1` to verify the repository was cloned
+     and `Build Successful` appears with `Finished: SUCCESS`.
+================================================================================
+```[cite: 99, 100]
+
+Let me know if you have any more screenshots from November 16 (such as the Jenkins Console Output or EC2 ping test) or if you're ready to share the next day's notes!

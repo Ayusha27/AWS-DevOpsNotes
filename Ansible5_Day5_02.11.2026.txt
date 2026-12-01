@@ -1,0 +1,118 @@
+================================================================================
+MODULE: ANSIBLE — DAY 5 (ANSIBLE VAULT CONTINUATION & VERIFICATION)
+DATE: November 2, 2026
+TOPIC: Resolving Reserved Variable Names (`app_environment`) & Vault Execution
+================================================================================
+
+1. OVERVIEW
+--------------------------------------------------------------------------------
+This session completes the Ansible Vault workflow by setting up the standard
+`group_vars/all.yml` directory structure, avoiding Ansible's reserved
+`environment` keyword, encrypting sensitive credentials with AES256, and
+verifying runtime decryption and assertion checks in `deploy.yml`.
+
+
+2. STEP 1: CREATE WORKSPACE & `group_vars` STRUCTURE
+--------------------------------------------------------------------------------
+  mkdir -p ansible-secrets/group_vars
+  cd ansible-secrets
+
+Why `group_vars/all.yml`?
+- Ansible automatically loads variables defined in `group_vars/all.yml` for
+  every host in the inventory without requiring `vars_files:` in the playbook.
+
+
+3. STEP 2: DEFINE SECRET VARIABLES (`group_vars/all.yml`)
+--------------------------------------------------------------------------------
+  vim group_vars/all.yml
+
+Contents:
+  db_user: ecom_admin
+  db_password: ShoDemo@2026
+  app_name: SecureShop
+  app_environment: staging
+
+Important Note on Variable Naming:
+- Avoid using `environment` as a custom variable name. `environment` is a
+  reserved keyword in Ansible used for setting system environment variables;
+  using it causes Ansible to overwrite the value with `{}` / `[]`.
+- Always use explicit names such as `app_environment` or `env_name`.
+
+
+4. STEP 3: ENCRYPT & MANAGE SECRETS WITH ANSIBLE VAULT
+--------------------------------------------------------------------------------
+Encrypt `group_vars/all.yml`:
+  ansible-vault encrypt group_vars/all.yml
+  # Enter New Vault password and Confirm Vault password -> Encryption successful
+
+Essential Ansible Vault Commands:
+  ansible-vault view group_vars/all.yml     # View decrypted contents temporarily
+  ansible-vault edit group_vars/all.yml     # Edit encrypted file in-place
+  ansible-vault decrypt group_vars/all.yml  # Decrypt file permanently to plaintext
+  ansible-vault rekey group_vars/all.yml    # Change the Vault password
+
+
+5. STEP 4: CREATE & RUN THE VALIDATION PLAYBOOK (`deploy.yml`)
+--------------------------------------------------------------------------------
+Create `deploy.yml` in the root of `ansible-secrets/`:
+  vim deploy.yml
+
+  ---
+  - name: SecureShop deploy
+    hosts: localhost
+    connection: local
+    gather_facts: false
+
+    tasks:
+      - name: Validate secrets
+        ansible.builtin.assert:
+          that:
+            - db_user is defined
+            - db_password is defined
+            - "db_password | length >= 12"
+          fail_msg: "Required credentials are missing or password is too short"
+
+      - name: Display deployment info
+        ansible.builtin.debug:
+          msg:
+            - "Application: {{ app_name }}"
+            - "Environment: {{ app_environment }}"
+            - "Database user: {{ db_user }}"
+            - "Credential loaded successfully"
+
+Execute the Playbook:
+  ansible-playbook deploy.yml --ask-vault-pass
+
+
+6. VERIFIED EXECUTION OUTPUT (FROM LAB SCREENSHOT)
+--------------------------------------------------------------------------------
+Workflow Executed on EC2 (`~/ansible-secrets`):
+  1. `ansible-vault decrypt group_vars/all.yml` -> Decryption successful
+  2. Updated `group_vars/all.yml` (`app_environment: staging`)
+  3. `ansible-vault encrypt group_vars/all.yml` -> Encryption successful
+  4. Updated `deploy.yml` (`{{ app_environment }}`)
+  5. `ansible-playbook deploy.yml --ask-vault-pass` ->
+
+  PLAY [SecureShop deploy] *****************************************************
+
+  TASK [Validate secrets] ******************************************************
+  ok: [localhost] => {
+      "changed": false,
+      "msg": "All assertions passed"
+  }
+
+  TASK [Display deployment info] ***********************************************
+  ok: [localhost] => {
+      "msg": [
+          "Application: SecureShop",
+          "Environment: staging",
+          "Database user: ecom_admin",
+          "Credential loaded successfully"
+      ]
+  }
+
+  PLAY RECAP *******************************************************************
+  localhost                  : ok=2    changed=0    unreachable=0    failed=0
+================================================================================
+```[cite: 114]
+

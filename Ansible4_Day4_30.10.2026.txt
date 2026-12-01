@@ -1,0 +1,123 @@
+================================================================================
+MODULE: ANSIBLE — DAY 4 (ANSIBLE VAULT & SECRET MANAGEMENT)
+DATE: October 30, 2026
+TOPIC: Encrypting Sensitive Variables with `ansible-vault` & Playbook Validation
+================================================================================
+
+1. WHY ANSIBLE VAULT?
+--------------------------------------------------------------------------------
+- Storing plain-text passwords, database credentials, or API keys directly inside
+  playbooks or Git repositories is a major security risk.
+- `ansible-vault` encrypts sensitive variable files using AES256 encryption so
+  they can be safely committed to version control and decrypted only at runtime
+  when the Vault password is supplied.
+
+
+2. STEP 1: CREATE `group_vars/all.yml` & ENCRYPT WITH ANSIBLE VAULT
+--------------------------------------------------------------------------------
+1. Create project and `group_vars` directories:
+     mkdir ~/ansible-secrets && cd ~/ansible-secrets
+     mkdir group_vars
+
+   (Why `group_vars/all.yml`? Ansible automatically loads variables from
+   `group_vars/all.yml` for all hosts in the inventory without needing to
+   explicitly import the file inside your playbook.)
+
+2. Create `group_vars/all.yml` with your application variables:
+     vim group_vars/all.yml
+
+     db_user: ecom_admin
+     db_password: ShopDemo@2026
+     app_name: SecureShop
+     environment: staging
+
+3. Encrypt the file using `ansible-vault`:
+     ansible-vault encrypt group_vars/all.yml
+     # Enter New Vault password and Confirm Vault password -> Encryption successful
+
+4. Verify encryption:
+     cat group_vars/all.yml
+     # Header displays: $ANSIBLE_VAULT;1.1;AES256 followed by encrypted hex text
+
+
+3. STEP 2: CREATE SECRET VALIDATION & DEPLOYMENT PLAYBOOK (`deploy.yml`)
+--------------------------------------------------------------------------------
+Create `deploy.yml` inside `~/ansible-secrets`:
+  vim deploy.yml
+
+  ---
+  - name: SecureShop deploy
+    hosts: localhost
+    connection: local
+    gather_facts: false
+
+    tasks:
+      - name: Validate secrets
+        ansible.builtin.assert:
+          that:
+            - db_user is defined
+            - db_password is defined
+            - db_password | length >= 12
+          fail_msg: "Required credentials are missing or password is too short"
+          quit: true
+
+      - name: Display deployment info
+        ansible.builtin.debug:
+          msg:
+            - "Application: {{ app_name }}"
+            - "Environment: {{ environment }}"
+            - "Database user: {{ db_user }}"
+            - "Credentials loaded successfully"
+
+
+4. STEP 3: RUN PLAYBOOK WITH VAULT PASSWORD & MANAGE VAULT FILES
+--------------------------------------------------------------------------------
+- Run playbook prompting for the Vault password:
+    ansible-playbook deploy.yml --ask-vault-pass
+
+- Expected Output (with correct password & spelling):
+    TASK [Validate secrets] -> ok: [localhost] => {"msg": "All assertions passed"}
+    TASK [Display deployment info] ->
+      "Application: SecureShop"
+      "Environment: staging"
+      "Database user: ecom_admin"
+      "Credentials loaded successfully"
+
+- Behavior on Wrong Vault Password:
+  * Ansible immediately halts before running tasks with:
+    `ERROR! Attempting to decrypt but no vault secrets found` / `Decryption failed`.
+
+- Decrypting a Vault File Permanently (when needed):
+    ansible-vault decrypt group_vars/all.yml
+    cat group_vars/all.yml
+
+
+5. CLASS TROUBLESHOOTING NOTES (CAPTURED IN SCREENSHOTS)
+--------------------------------------------------------------------------------
+1. Why `Environment: []` printed blank instead of `staging`:
+   - In `group_vars/all.yml`, the key was misspelled as `environmet: staging`
+     (missing the `n`), whereas `deploy.yml` referenced `{{ environment }}`
+     (and `environment` is also a reserved keyword in Ansible/Jinja2).
+   - Fix: Decrypt `group_vars/all.yml` (`ansible-vault decrypt group_vars/all.yml`),
+     correct the spelling (or use `app_env: staging` / `{{ app_env }}`), and
+     re-encrypt (`ansible-vault encrypt group_vars/all.yml`).
+
+2. Module & Syntax Typos to Watch Out For:
+   - Use `hosts: localhost` (plural `hosts`, not `host`).
+   - Use `gather_facts: false` (not `fa;se`).
+   - Use `ansible.builtin.assert` and `ansible.builtin.debug` (exact module names).
+
+
+6. QUICK ANSIBLE VAULT COMMAND REFERENCE
+--------------------------------------------------------------------------------
+  ansible-vault create <file.yml>               # Create a new encrypted file directly
+  ansible-vault encrypt <file.yml>              # Encrypt an existing plain-text file
+  ansible-vault view <file.yml>                 # View encrypted contents without decrypting
+  ansible-vault edit <file.yml>                 # Edit encrypted file in-place
+  ansible-vault rekey <file.yml>                # Change the vault password
+  ansible-vault decrypt <file.yml>              # Permanently decrypt a vault file
+  ansible-playbook deploy.yml --ask-vault-pass  # Run playbook with interactive vault prompt
+================================================================================
+```[cite: 109, 110, 111, 112, 113]
+
+Let me know if you have any more screenshots from October 30 (such as the decryption/re-encryption test or Kubernetes installation notes) or if you're ready for the next session!

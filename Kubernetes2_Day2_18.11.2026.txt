@@ -1,0 +1,122 @@
+================================================================================
+MODULE: KUBERNETES — DAY 2 (YAML MANIFEST SKELETON, REPLICASETS & LABELS)
+DATE: November 18, 2026
+TOPIC: Kubernetes YAML Structure, ReplicaSets, Self-Healing & Label Selectors
+================================================================================
+
+1. KUBERNETES YAML MANIFEST SKELETON (RECAP)
+--------------------------------------------------------------------------------
+Every Kubernetes manifest follows a standard 4-field root structure:
+  apiVersion: <version>   # e.g., v1 for Pod, apps/v1 for ReplicaSet/Deployment
+  kind: <ResourceType>    # e.g., Pod, ReplicaSet, Deployment, Service
+  metadata:               # Name, labels, and namespace of the object
+  spec:                   # Desired state (containers, image, replicas, selectors)
+
+Inspecting Live Pod Configuration in YAML:
+  kubectl get pod nginx-pod -o yaml
+
+
+2. REPLICASET — MAINTAINING DESIRED POD COUNT & SELF-HEALING
+--------------------------------------------------------------------------------
+Purpose:
+- A ReplicaSet ensures that a specified number of identical Pod replicas are
+  running at all times. If a Pod crashes or is deleted, the ReplicaSet
+  controller automatically creates a replacement Pod.
+
+Step-by-Step Lab (`~/demo-replica`):
+1. Create project directory and manifest file:
+     mkdir demo-replica && cd demo-replica
+     vim replica.yml
+
+2. Contents of `replica.yml`:
+     apiVersion: apps/v1
+     kind: ReplicaSet
+     metadata:
+       name: nginx-rs
+     spec:
+       replicas: 3
+       selector:
+         matchLabels:
+           app: nginx
+       template:
+         metadata:
+           labels:
+             app: nginx
+         spec:
+           containers:
+             - name: nginx
+               image: nginx
+
+   Key Fields Explained:
+   - `replicas: 3`         : Desired number of running Pods to maintain.
+   - `selector.matchLabels`: Tells the ReplicaSet which Pods to track and
+                             manage (`app: nginx`).
+   - `template`            : Pod blueprint used whenever the ReplicaSet needs
+                             to create new Pods (its `metadata.labels` must
+                             match `selector.matchLabels`).
+
+3. Apply and Verify ReplicaSet:
+     kubectl apply -f replica.yml
+     # Output: replicaset.apps/nginx-rs created
+
+     kubectl get rs
+     # Output: nginx-rs   DESIRED: 3   CURRENT: 3   READY: 3
+
+     kubectl get pods
+     # Lists 3 running Pods (e.g., nginx-rs-skqxv, nginx-rs-hrjr4, nginx-rs-v9s9p)
+
+4. Test Self-Healing:
+     kubectl delete pod nginx-rs-skqxv
+     kubectl get pods
+     # ReplicaSet immediately spins up a replacement Pod (e.g., nginx-rs-djs7z)
+     # so the count stays at 3.
+
+
+3. CLASS TASK: HOW LABELS & SELECTORS CONTROL POD OWNERSHIP
+--------------------------------------------------------------------------------
+Task:
+- After creating the `nginx-rs` ReplicaSet (`replicas: 3`, `matchLabels: app: nginx`),
+  create a separate standalone Pod without labels and check whether the
+  ReplicaSet manages it.
+
+Verification & Findings:
+1. Create a standalone Pod (`pod.yml` without `app: nginx` label) and apply it:
+     kubectl apply -f pod.yml
+2. Inspect all Pods along with their labels:
+     kubectl get pods --show-labels
+
+   Output:
+     NAME             READY   STATUS    RESTARTS   AGE     LABELS
+     nginx-pod        1/1     Running   0          24m     <none>
+     nginx-rs-djs7z   1/1     Running   0          76s     app=nginx
+     nginx-rs-hrjr4   1/1     Running   0          2m39s   app=nginx
+     nginx-rs-v9s9p   1/1     Running   0          2m39s   app=nginx
+
+3. Conclusion:
+   - No, the ReplicaSet does NOT manage the newly created `nginx-pod` because its
+     labels (`<none>`) do not match the ReplicaSet's `selector.matchLabels`
+     (`app=nginx`).
+   - Note: Conversely, if you manually create a Pod WITH the matching label
+     `app: nginx` while the ReplicaSet already has 3 Pods, the ReplicaSet will
+     immediately terminate the extra Pod to enforce `replicas: 3`.
+
+
+4. VERIFIED COMMAND HISTORY SUMMARY
+--------------------------------------------------------------------------------
+  mkdir demo-replica && cd demo-replica/
+  vim replica.yml
+  kubectl apply -f replica.yml
+  kubectl get rs
+  kubectl get pods
+  kubectl delete pod nginx-rs-q7fxv
+  kubectl get pods --show-labels
+  vim pod.yml
+  kubectl apply -f pod.yml
+  kubectl get pods --show-labels
+  kubectl describe rs nginx-rs
+================================================================================
+```[cite: 113, 114, 115, 116, 117]
+
+
+
+HALF VIDEO LEFT TO WATCH!!!..............

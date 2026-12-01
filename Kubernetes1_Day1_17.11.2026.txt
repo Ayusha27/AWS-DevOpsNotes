@@ -1,0 +1,158 @@
+================================================================================
+MODULE: KUBERNETES — DAY 1 (ARCHITECTURE, IMPERATIVE PODS & YAML MANIFESTS)
+DATE: November 17, 2026
+TOPIC: Docker vs. Kubernetes, Control Plane & Worker Node Architecture, kubectl & Pods
+================================================================================
+
+1. WHAT IS KUBERNETES (K8s)?
+--------------------------------------------------------------------------------
+- Simple Definition:
+  Kubernetes is an open-source container orchestration platform (originally
+  created by Google) used to deploy, manage, scale, and maintain containerized
+  applications across clusters of servers.
+
+- Important Corrections:
+  * Kubernetes is NOT Docker (it is a container orchestrator, not a container runtime).
+  * Kubernetes is NOT a Virtual Machine (VM).
+  * Kubernetes is NOT a cloud provider and is NOT exclusive to AWS.
+
+- Industry Summary:
+  "Docker is how we package and run the application. Kubernetes is how we operate
+  the application in production."
+
+
+2. DOCKER VS. KUBERNETES COMPARISON
+--------------------------------------------------------------------------------
+Feature          | Docker                        | Kubernetes
+-----------------|-------------------------------|--------------------------------
+Primary Role     | Runs containers               | Manages containerized apps
+Scope            | Host-oriented (single-host)   | Cluster-oriented (multi-node)
+Scaling          | Manual scaling                | Automated scaling possible
+Core Command     | `docker run`                  | `kubectl apply`
+Smallest Unit    | Container                     | Pod
+Networking       | Docker network                | Kubernetes networking
+Recovery         | Manual recovery               | Self-healing mechanisms
+
+
+3. KUBERNETES CLUSTER ARCHITECTURE
+--------------------------------------------------------------------------------
+A. CONTROL PLANE (The Brain — Management Layer)
+   1. API Server (`kube-apiserver`):
+      - The central entry point ("reception desk") of the Kubernetes cluster.
+      - Every `kubectl apply` command and internal component communication goes
+        through the API Server.
+   2. Scheduler (`kube-scheduler`):
+      - Decides which Worker Node should run a newly created Pod based on CPU,
+        RAM, and scheduling constraints.
+   3. Controller Manager (`kube-controller-manager`):
+      - Continuously monitors cluster state and reconciles actual Pod count
+        with desired Pod count (e.g., if desired = 3 and actual = 2, it creates
+        a replacement Pod).
+   4. etcd:
+      - Distributed key-value store containing Kubernetes cluster state and
+        configuration data (not a relational database like MySQL).
+
+B. WORKER NODE (Execution Layer)
+   1. Kubelet:
+      - Node agent ("site supervisor") that communicates with the Control Plane
+        and ensures containers inside Pods are running as instructed.
+   2. Kube-proxy:
+      - Handles network rules and routing for Kubernetes Services.
+   3. Container Runtime:
+      - Runs the actual containers inside Pods (modern Kubernetes uses
+        `containerd` and does not require Docker Engine).
+
+
+4. LAB 1: IMPERATIVE POD MANAGEMENT ON KILLERCODA
+--------------------------------------------------------------------------------
+Environment: Killercoda -> Kubernetes Playground (Server v1.37.1)
+
+Step-by-Step Commands & Output:
+1. Check Kubernetes version and cluster nodes:
+     kubectl version
+     kubectl get nodes
+     # Output: controlplane   Ready   control-plane   12d   v1.37.1
+
+2. Create a standalone Pod imperatively:
+     kubectl run nginx-pod --image=nginx
+     # Output: pod/nginx-pod created
+
+3. Verify Pod status:
+     kubectl get pods
+     # Output: nginx-pod   1/1   Running   0   35s
+
+4. Inspect detailed Pod metadata, Node assignment, IP, and container runtime:
+     kubectl describe pod nginx-pod
+     # Shows Namespace: default, Node: controlplane/172.30.1.2,
+     # IP: 192.168.0.148, Container ID: containerd://..., Image: nginx
+
+5. View Pod logs and delete the standalone Pod:
+     kubectl logs nginx-pod
+     kubectl delete pod nginx-pod
+     kubectl get pods
+
+
+5. LAB 2: DECLARATIVE USER-DEFINED POD (`pod.yml`)
+--------------------------------------------------------------------------------
+1. Create project directory and YAML manifest:
+     mkdir demo-pods && cd demo-pods
+     vim pod.yml
+
+2. Contents of `pod.yml`:
+     apiVersion: v1
+     kind: Pod
+     metadata:
+       name: nginx-pod
+     spec:
+       containers:
+         - name: nginx
+           image: nginx
+
+3. Apply the YAML manifest and verify running Pod:
+     kubectl apply -f pod.yml
+     # Output: pod/nginx-pod created
+
+     kubectl get pods
+     # Output: nginx-pod   1/1   Running   0   9s
+
+
+6. TOP 10 INTERVIEW QUESTIONS & ANSWERS (DAY 1)
+--------------------------------------------------------------------------------
+Q1. What is Kubernetes?
+    An open-source container orchestration platform used to automate deployment,
+    scaling, and management of containerized applications.
+
+Q2. What is a Kubernetes Cluster?
+    A group of machines (Control Plane + Worker Nodes) managed by Kubernetes to
+    run containerized workloads.
+
+Q3. What is a Node?
+    A physical or virtual machine that runs Kubernetes workloads.
+
+Q4. What is a Pod?
+    The smallest deployable unit in Kubernetes, encapsulating one or more
+    containers sharing network and storage.
+
+Q5. Can Kubernetes run a container directly?
+    No. Kubernetes always runs containers inside Pods.
+
+Q6. What is the Control Plane?
+    The management layer ("brain") of the Kubernetes cluster.
+
+Q7. What is the role of the Scheduler?
+    It assigns Pods to suitable Worker Nodes based on available CPU, memory,
+    and scheduling constraints.
+
+Q8. What is etcd?
+    A distributed key-value store that stores all Kubernetes cluster state.
+
+Q9. What is Kubelet?
+    An agent running on each Node that communicates with the Control Plane and
+    ensures Pods run as instructed.
+
+Q10. What happens if a standalone Pod is deleted?
+     It is NOT automatically recreated because no controller (such as a
+     ReplicaSet or Deployment) is maintaining its desired state.
+================================================================================
+```[cite: 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112]
+

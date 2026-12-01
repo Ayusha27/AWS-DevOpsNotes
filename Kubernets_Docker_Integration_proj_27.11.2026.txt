@@ -1,0 +1,146 @@
+================================================================================
+MODULE: KUBERNETES & DOCKER INTEGRATION CAPSTONE (DEPLOYMENT + NODEPORT SERVICE)
+DATE: November 27, 2026
+TOPIC: Custom Nginx Docker Image Build, Docker Hub Push, K8s Deployment & NodePort
+================================================================================
+
+1. END-TO-END ARCHITECTURE & WORKFLOW
+--------------------------------------------------------------------------------
+  GitHub Repo (`Linux_Project_ApacheServer`)
+       │
+       ▼  (Unzip `templatemo_596_electric_xtra.zip`)
+  Custom `Dockerfile` (`FROM nginx` + website files)
+       │
+       ▼  (`docker build` & `docker push`)
+  Docker Hub Registry (`<dockerhub_username>/k8-proj:v1`)
+       │
+       ▼  (`kubectl apply -f deployment.yml` -> 3 Replicas)
+  Kubernetes Pods (`app: k8-proj`, containerPort: `80`)
+       │
+       ▼  (`kubectl apply -f services.yml` -> `type: NodePort`)
+  External Browser Access via NodePort `30007`
+
+
+2. PHASE 1: PREPARE WEBSITE FILES & BUILD CUSTOM DOCKER IMAGE
+--------------------------------------------------------------------------------
+1. Launch **Killercoda** -> **Kubernetes** -> **Playground** (or an EC2 server
+   with Docker & Kubernetes installed).
+2. Clone the repository and extract the Electric Xtra website template:
+     git clone https://github.com/thawaresameer715-cyber/Linux_Project_ApacheServer.git
+     cd Linux_Project_ApacheServer/
+     unzip templatemo_596_electric_xtra.zip
+     cd templatemo_596_electric_xtra/
+     ls
+     # Output: images  index.html  templatemo-electric-scripts.js  templatemo-electric-xtra.css
+
+3. Create `Dockerfile` inside `templatemo_596_electric_xtra/`:
+     vim Dockerfile
+
+     FROM nginx
+     COPY . /usr/share/nginx/html/
+     RUN chmod -R 755 /usr/share/nginx/html
+     EXPOSE 80
+     CMD ["nginx", "-g", "daemon off;"]
+
+4. Build the tagged image (do NOT forget the trailing `.` for build context):
+     docker build -t <dockerhub_username>/k8-proj:v1 .
+     docker images
+
+
+3. PHASE 2: PUSH IMAGE TO DOCKER HUB
+--------------------------------------------------------------------------------
+1. Log in to Docker Hub from the terminal:
+     docker login
+   - Copy the one-time device confirmation code printed in the terminal.
+   - Open `https://login.docker.com/activate` in your browser, paste the code,
+     and confirm login (`Login Succeeded`).
+
+2. Push the image to your public Docker Hub repository:
+     docker push <dockerhub_username>/k8-proj:v1
+
+
+4. PHASE 3: DEPLOY APPLICATION ON KUBERNETES (`deployment.yml`)
+--------------------------------------------------------------------------------
+1. Create `deployment.yml` (ensure `apiVersion: apps/v1` and `kind: Deployment`
+   with a capital `D`):
+     vim deployment.yml
+
+     apiVersion: apps/v1
+     kind: Deployment
+     metadata:
+       name: k8-proj
+     spec:
+       replicas: 3
+       selector:
+         matchLabels:
+           app: k8-proj
+       template:
+         metadata:
+           labels:
+             app: k8-proj
+         spec:
+           containers:
+             - name: k8-proj
+               image: <dockerhub_username>/k8-proj:v1
+               ports:
+                 - containerPort: 80
+
+2. Apply the Deployment and verify all 3 Pods transition to `Running`:
+     kubectl apply -f deployment.yml
+     # Output: deployment.apps/k8-proj created
+
+     kubectl get pods
+     # Output:
+     # NAME                       READY   STATUS    RESTARTS   AGE
+     # k8-proj-dff5f5ddf-jhrqh    1/1     Running   0          12s
+     # k8-proj-dff5f5ddf-nzhlf    1/1     Running   0          12s
+     # k8-proj-dff5f5ddf-xxp6j    1/1     Running   0          12s
+
+
+5. PHASE 4: EXPOSE DEPLOYMENT VIA NODEPORT SERVICE (`services.yml`)
+--------------------------------------------------------------------------------
+1. Create `services.yml` to expose the `app: k8-proj` Pods externally on
+   NodePort `30007` (valid NodePort range in Kubernetes is `30000–32767`):
+     vim services.yml
+
+     apiVersion: v1
+     kind: Service
+     metadata:
+       name: web-service
+     spec:
+       type: NodePort
+       selector:
+         app: k8-proj
+       ports:
+         - port: 80
+           targetPort: 80
+           nodePort: 30007
+
+2. Apply the Service and verify:
+     kubectl apply -f services.yml
+     kubectl get svc
+
+3. Access the Live Website:
+   - On **Killercoda**: Click the top-right hamburger menu -> **Traffic / Ports**
+     (`Traffic Port Accessor`) -> under **Custom Ports**, enter `30007` and
+     click **Access**.
+   - On **AWS EC2**: Open inbound Custom TCP port `30007` (`0.0.0.0/0`) in the
+     Security Group and visit `http://<EC2_PUBLIC_IP>:30007`.
+
+
+6. COMPLETE COMMAND REFERENCE
+--------------------------------------------------------------------------------
+  git clone https://github.com/thawaresameer715-cyber/Linux_Project_ApacheServer.git
+  cd Linux_Project_ApacheServer/ && unzip templatemo_596_electric_xtra.zip
+  cd templatemo_596_electric_xtra/
+  docker build -t <dockerhub_username>/k8-proj:v1 .
+  docker images
+  docker login
+  docker push <dockerhub_username>/k8-proj:v1
+  kubectl apply -f deployment.yml
+  kubectl get pods
+  kubectl apply -f services.yml
+  kubectl get svc
+================================================================================
+```[cite: 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99]
+

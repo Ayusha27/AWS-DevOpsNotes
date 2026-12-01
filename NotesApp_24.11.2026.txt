@@ -1,0 +1,115 @@
+================================================================================
+MODULE: DOCKER COMPOSE & JENKINS CI/CD PIPELINE — FULL-STACK DJANGO NOTES APP
+DATE: November 24, 2026
+TOPIC: Deploying Multi-Container Django + React + Nginx App & Jenkins Pipeline
+================================================================================
+
+1. PROJECT OVERVIEW & TECH STACK
+--------------------------------------------------------------------------------
+- Repository : https://github.com/thawaresameer715-cyber/Deployment-djangoApp-preTested.git
+- Tech Stack : Linux (Ubuntu), AWS EC2, Docker, Docker Compose, Nginx, Python
+               (Django), React, Git, GitHub, and Jenkins.
+- Key Files in Repository:
+  * `Dockerfile`           : Container build instructions for the Django app
+  * `docker-compose.yml`   : Multi-service orchestration (Django + Nginx)
+  * `Jenkinsfile`          : Declarative CI/CD pipeline definition
+  * `diploy_django_app.sh` : Deployment helper shell script
+  * `manage.py`, `api/`, `mynotes/`, `notesapp/`, `nginx/`, `requirements.txt`
+
+
+2. PART 1: EC2 SETUP & MANUAL DOCKER COMPOSE DEPLOYMENT
+--------------------------------------------------------------------------------
+Step 1: Provision AWS EC2 Instance
+- OS             : Ubuntu
+- Instance Type  : `c7i` / `c7i-flex.large` (or `t3.medium` / `t3.micro`)
+- Storage        : 20 GB EBS
+- Security Group : Allow inbound SSH (`22`) and Custom TCP (`8000`, `0.0.0.0/0`)
+- Connect via SSH (e.g., MobaXterm or terminal).
+
+Step 2: Update System & Clone Repository
+  sudo apt update
+  git clone https://github.com/thawaresameer715-cyber/Deployment-djangoApp-preTested.git
+  cd Deployment-djangoApp-preTested/
+  ls
+
+Step 3: Install Docker & Docker Compose
+  sudo apt install -y docker.io docker-compose-v2
+  # (Or standalone plugin if needed: sudo apt install -y docker-compose)
+  sudo usermod -aG docker ubuntu
+  sudo chmod 777 /var/run/docker.sock
+
+Step 4: Inspect `docker-compose.yml` & Launch Containers
+  cat docker-compose.yml
+  docker compose up -d
+  docker ps
+
+Step 5: Verify Live Application
+- Confirm port `8000` is open in the EC2 Security Group inbound rules.
+- Open `http://<EC2_PUBLIC_IP>:8000` (e.g., `http://65.2.38.51:8000`) in Chrome
+  -> Displays the **"My Notes"** Django + React web application.
+
+
+3. PART 2: TASK — INTEGRATING A JENKINS CI/CD PIPELINE
+--------------------------------------------------------------------------------
+Since the repository already contains a `Dockerfile`, `docker-compose.yml`, and
+`Jenkinsfile`, you can automate builds and deployments via Jenkins:
+
+Step 1: Ensure Jenkins Has Docker & Docker Compose Permissions
+On the EC2 instance running Jenkins:
+  sudo apt update
+  sudo apt install -y docker.io docker-compose-v2
+  sudo usermod -aG docker jenkins
+  sudo chmod 666 /var/run/docker.sock
+  sudo systemctl restart jenkins
+
+Step 2: Create a Jenkins Pipeline Job
+1. Open Jenkins UI (`http://<EC2_PUBLIC_IP>:8080`) -> Click **New Item**.
+2. Enter item name (e.g., `django-notes-cicd`) -> Select **Pipeline** -> Click **OK**.
+3. Under **Pipeline**:
+   - Definition : **Pipeline script from SCM**
+   - SCM        : **Git**
+   - Repository URL:
+     `https://github.com/thawaresameer715-cyber/Deployment-djangoApp-preTested.git`
+   - Branch Specifier: `*/main` (or `*/master`)
+   - Script Path: `Jenkinsfile`
+4. Click **Save** -> Click **Build Now**.
+
+Step 3: Reference Declarative `Jenkinsfile` (If Customizing Stages)
+  pipeline {
+      agent any
+
+      stages {
+          stage('Clone Code') {
+              steps {
+                  git branch: 'main',
+                      url: 'https://github.com/thawaresameer715-cyber/Deployment-djangoApp-preTested.git'
+              }
+          }
+
+          stage('Build & Test Docker Image') {
+              steps {
+                  sh 'docker compose build'
+              }
+          }
+
+          stage('Deploy Application') {
+              steps {
+                  sh 'docker compose down || true'
+                  sh 'docker compose up -d'
+              }
+          }
+      }
+
+      post {
+          success {
+              echo 'Django Notes App deployed successfully on port 8000!'
+          }
+      }
+  }
+
+Step 4: Verify Automated Deployment
+- Check **Stage View** and **Console Output** in Jenkins for `Finished: SUCCESS`.
+- Refresh `http://<EC2_PUBLIC_IP>:8000` in your browser to confirm the updated
+  containers are serving the application.
+================================================================================
+```[cite: 85, 86]

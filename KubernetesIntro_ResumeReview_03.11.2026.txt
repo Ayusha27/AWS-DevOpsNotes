@@ -1,0 +1,47 @@
+================================================================================
+MODULE: KUBERNETES — DAY 1 (INTRODUCTION, RESUME REVIEW & LINUX PRACTICE LAB)
+DATE: November 3, 2026
+TOPIC: Kubernetes Overview, DevOps Resume Formatting Guidelines & SadServers Lab
+================================================================================
+
+1. KUBERNETES (K8s) — CORE INTRODUCTION
+--------------------------------------------------------------------------------
+- Origin & Definition:
+  * Originally developed by Google (and later donated to the CNCF).
+  * Kubernetes is an open-source container orchestration tool used to automate
+    the deployment, scaling, networking, and management of containerized
+    applications across clusters of servers.
+- Key Capabilities:
+  * Enables creating, scaling, self-healing, and destroying thousands of
+    containers automatically based on desired state.
+  * Configuration and cluster manifests (Pods, Deployments, Services) are
+    defined declaratively using YAML (.yml / .yaml) files.
+
+
+2. DEVOPS RESUME & LINKEDIN FORMATTING GUIDELINES (SESSION FEEDBACK)
+--------------------------------------------------------------------------------
+- Contact & Links:
+  * Ensure all profile links (LinkedIn, GitHub, Portfolio) are clickable hyperlinks.
+  * Send updated resume and LinkedIn profile link to Sameer for review.
+- Professional Summary / Intro:
+  * Lead with **AWS** and **DevOps** right at the beginning of your summary.
+  * Bold key core technologies in the intro (e.g., **AWS**, **Docker**, **Jenkins**).
+- Skills Section:
+  * Keep the Skills section clean with plain text—do NOT bold items in Skills.
+- Projects Section:
+  * Place a clickable direct project link (GitHub repo / live demo) immediately
+    below each project title.
+  * Bold specific cloud services and tools inside project descriptions (e.g.,
+    **EC2**, **S3**, **VPC**, **IAM**, **Terraform**, **Ansible**, **Jenkins**).
+
+
+3. HANDS-ON LINUX & DEVOPS TROUBLESHOOTING PRACTICE LAB
+--------------------------------------------------------------------------------
+- Platform: SadServers (https://sadservers.com/scenarios)
+  * Browser-based Linux & DevOps debugging scenarios covering bash, systemd,
+    networking, Docker, Kubernetes, Nginx, PostgreSQL, and log analysis.
+- Starting Scenario:
+  * "Saint John": what is writing to this log file? (10 mins, Easy, No Registration)
+  * Direct Link: https://sadservers.com/newserver/saint-john
+================================================================================
+```[cite: 115]
