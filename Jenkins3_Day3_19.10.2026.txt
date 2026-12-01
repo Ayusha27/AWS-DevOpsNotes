@@ -1,0 +1,321 @@
+================================================================================
+
+           JENKINS CI/CD NOTES — DAY 03 (19.10.2026)
+
+================================================================================
+
+
+
+1. JENKINS MASTER-AGENT (CONTROLLER-WORKER) ARCHITECTURE
+
+--------------------------------------------------------------------------------
+
+[Why Use Master-Agent Architecture?]
+
+- Running heavy builds, Docker image builds, and tests directly on the Jenkins 
+
+  Master (Controller) consumes CPU/RAM and creates a single point of failure.
+
+- In a distributed setup:
+
+    * Jenkins Master (Controller) : Manages the web UI, scheduling, pipelines, 
+
+                                    credentials, and plugins.
+
+    * Jenkins Agent (Worker)      : Executes the actual build steps, shell 
+
+                                    commands, and deployments via SSH.
+
+
+
+[EC2 Server Provisioning Specifications]
+
+1. Master Server (`master-jk`):
+
+   - OS / AMI       : Ubuntu Server
+
+   - Instance Type  : 4 GB RAM (`c7i-flex.large` or `t3.medium`)
+
+   - Storage        : 30 GB EBS
+
+   - Security Group : Allow SSH (Port 22) + Custom TCP (**Port 8080**, `0.0.0.0/0`)
+
+   - Software       : OpenJDK 21 (`openjdk-21-jre`) + Jenkins LTS
+
+
+
+2. Agent Server (`Agent-jk`):
+
+   - OS / AMI       : Ubuntu Server
+
+   - Instance Type  : `t3.micro` (1 GB RAM)
+
+   - Storage        : 8 GB EBS
+
+   - Security Group : Default SSH (Port 22) — No port 8080 needed!
+
+   - Software       : **OpenJDK 21 ONLY** (`sudo apt install fontconfig openjdk-21-jre -y`)
+
+                      *(Note: Java is required on the agent to run the Jenkins 
+
+                      remoting agent JAR, but Jenkins server itself is NOT installed.)*
+
+
+
+
+
+2. MASTER INSTALLATION & SSH KEY-PAIR GENERATION (`master-jk`)
+
+--------------------------------------------------------------------------------
+
+[Step 1: Install Java & Jenkins on `master-jk`]
+
+  vim jk.sh
+
+  # Paste official Java 21 + Jenkins LTS installation commands:
+
+  #!/bin/bash
+
+  sudo apt update
+
+  sudo apt install fontconfig openjdk-21-jre -y
+
+  java -version
+
+
+
+  sudo wget -O /etc/apt/keyrings/jenkins-keyring.asc \
+
+    https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
+
+  echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc]" \
+
+    https://pkg.jenkins.io/debian-stable binary/ | sudo tee \
+
+    /etc/apt/sources.list.d/jenkins.list > /dev/null
+
+  sudo apt update
+
+  sudo apt install jenkins -y
+
+
+
+  # Execute script & unlock Jenkins:
+
+  sudo chmod +x jk.sh
+
+  ./jk.sh
+
+  sudo cat /var/lib/jenkins/secrets/initialAdminPassword
+
+  # Open http://<MASTER-PUBLIC-IP>:8080 -> Install suggested plugins -> 
+
+  # Create Admin User (`ayusha27` / `ayusha@123`).
+
+
+
+[Step 2: Generate SSH Key Pair on `master-jk`]
+
+  cd ~/.ssh
+
+  ls
+
+  ssh-keygen
+
+  # Press Enter 3 times (default file `id_ed25519`, empty passphrase).
+
+  ls
+
+  # Output shows two newly generated key files:
+
+  #   1. `id_ed25519`     -> Private Key (stays on Master / added to Jenkins)
+
+  #   2. `id_ed25519.pub` -> Public Key  (copied to Agent's `authorized_keys`)
+
+
+
+
+
+3. REGISTERING THE AGENT NODE IN JENKINS UI
+
+--------------------------------------------------------------------------------
+
+[Step 1: Create Permanent Agent Node]
+
+1. Navigate to **Manage Jenkins** -> **Nodes** -> **New Node**.
+
+2. **Node name** : `Agent1`
+
+3. **Type**      : Select **Permanent Agent** -> Click **Create**.
+
+4. Configure Node Settings:
+
+   - **Remote root directory** : `/home/ubuntu`
+
+   - **Labels**                : `Agent1`
+
+   - **Usage**                 : `Use this node as much as possible`
+
+   - **Launch method**         : `Launch agents via SSH`
+
+   - **Host**                  : `<PUBLIC-IP-OF-AGENT-JK>` (e.g., `3.108.55.9`)
+
+
+
+[Step 2: Add Master's Private Key to Jenkins Credentials]
+
+1. Next to **Credentials**, click **+ Add** -> **Jenkins**.
+
+2. Configure Credential:
+
+   - **Kind**        : `SSH Username with private key`
+
+   - **Scope**       : `Global`
+
+   - **ID**          : `ubuntu-key`
+
+   - **Description** : `ubuntu-key`
+
+   - **Username**    : `ubuntu`
+
+   - **Private Key** : Select **Enter directly** -> Click **Add**.
+
+3. On `master-jk` terminal, view and copy the ENTIRE private key:
+
+   cat ~/.ssh/id_ed25519
+
+   # Copy everything from `-----BEGIN OPENSSH PRIVATE KEY-----` through 
+
+   # `-----END OPENSSH PRIVATE KEY-----` and paste into Jenkins -> **Create**.
+
+4. Select `ubuntu (ubuntu-key)` from the **Credentials** dropdown.
+
+
+
+[Step 3: Configure Host Key Verification Strategy — CRUCIAL]
+
+- Under **Host Key Verification Strategy**, change from `Known hosts file 
+
+  Verification Strategy` to:
+
+  **`Non verifying Verification Strategy`**
+
+  *(Prevents SSH connection failure caused by unknown host key prompts on first 
+
+  connection).*
+
+- **Availability** : `Keep this agent online as much as possible` -> Click **Save**.
+
+
+
+
+
+4. AUTHORIZING THE MASTER'S PUBLIC KEY ON `Agent-jk` & LAUNCHING
+
+--------------------------------------------------------------------------------
+
+[Step 1: Copy Public Key from `master-jk`]
+
+  cat ~/.ssh/id_ed25519.pub
+
+  # Example output:
+
+  # ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMvZghSE00Ax+Ihx+hxb9POPgncJ5ufx5H62m9iIWOFa ubuntu@ip-172-31-8-82
+
+
+
+[Step 2: Add Public Key to `authorized_keys` on `Agent-jk`]
+
+1. Connect to the `Agent-jk` EC2 instance via SSH.
+
+2. Navigate to `~/.ssh/` and open `authorized_keys`:
+
+   cd ~/.ssh/
+
+   ls
+
+   vim authorized_keys
+
+3. Press `G` (go to bottom) -> `o` (new line) -> Paste the master's 
+
+   `id_ed25519.pub` string on its own line (do NOT overwrite the existing AWS 
+
+   EC2 key pair line!).
+
+4. Save and exit (`Esc` -> `:wq!`).
+
+
+
+[Step 3: Launch & Verify Agent Connection]
+
+- Return to Jenkins UI -> **Manage Jenkins** -> **Nodes** -> Click `Agent1` -> 
+
+  Click **Launch agent** (or **Relaunch agent**).
+
+- Check **Log**: Displays `Agent successfully connected and online`!
+
+
+
+
+
+5. RUNNING A PIPELINE ON THE CONNECTED AGENT (`Agent1`)
+
+--------------------------------------------------------------------------------
+
+- Create a Pipeline job (e.g., `demo-pipeline`) targeting `Agent1` by label:
+
+
+
+  pipeline {
+
+      agent { label 'Agent1' }
+
+
+
+      stages {
+
+          stage('Hello') {
+
+              steps {
+
+                  echo 'Hello World'
+
+              }
+
+          }
+
+          stage('Create Directory') {
+
+              steps {
+
+                  sh 'mkdir -p DevOps202'
+
+              }
+
+          }
+
+          stage('final msg') {
+
+              steps {
+
+                  echo 'new dir is created'
+
+              }
+
+          }
+
+      }
+
+  }
+
+
+
+- Verification:
+
+  1. Jenkins Console Output shows: `Running on Agent1 in /home/ubuntu/workspace/demo-pipeline`
+
+  2. On `Agent-jk` terminal: `ls /home/ubuntu/workspace/demo-pipeline/` confirms 
+
+     `DevOps202` was created remotely on the worker node!
+
+================================================================================

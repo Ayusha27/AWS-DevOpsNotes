@@ -1,0 +1,117 @@
+================================================================================
+MODULE: TERRAFORM — DAY 1 (INFRASTRUCTURE AS CODE & EC2 PROVISIONING)
+DATE: October 23, 2026
+TOPIC: Terraform Setup on Ubuntu, HCL Configuration, IAM Roles & Core Lifecycle
+================================================================================
+
+1. WHAT IS TERRAFORM?
+--------------------------------------------------------------------------------
+- Terraform is an open-source Infrastructure as Code (IaC) tool created by
+  HashiCorp that allows you to define, provision, update, and destroy cloud
+  infrastructure declaratively using configuration files (.tf).
+- Written in HashiCorp Configuration Language (HCL).
+
+
+2. STEP 1: LAUNCH HOST EC2 INSTANCE & INSTALL TERRAFORM
+--------------------------------------------------------------------------------
+Host EC2 Instance (`demo-tf-ayusha` / `demo-tf`):
+- OS            : Ubuntu
+- Instance Type : c7i-flex.large (4 GB RAM)
+- Storage       : 20 GB
+- Network       : Default VPC & Security Group (SSH port 22 open)
+
+Official HashiCorp Installation Commands (Ubuntu/Debian):
+  sudo apt update
+  wget -O - https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(grep -oP '(?<=UBUNTU_CODENAME=).*' /etc/os-release || lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
+  sudo apt update && sudo apt install terraform -y
+  terraform -v
+
+
+3. STEP 2: WRITE TERRAFORM CONFIGURATION (`main.tf`)
+--------------------------------------------------------------------------------
+Create a dedicated working directory and configuration file:
+  mkdir demo-tf
+  cd demo-tf
+  vim main.tf
+
+HCL Code (`main.tf`):
+  provider "aws" {
+    region = "ap-south-1"
+  }
+
+  resource "aws_instance" "my_ec2" {
+    ami           = "ami-0c7632fb77f35db43"
+    instance_type = "t3.micro"
+
+    tags = {
+      Name = "terraform-ec2"
+    }
+  }
+
+Key Block Breakdown:
+- `provider "aws"` : Declares the cloud platform and target AWS region
+                     (e.g., `ap-south-1` for Mumbai or `us-east-1` for N. Virginia;
+                     note that AMI IDs are region-specific).
+- `resource`       : Declares the infrastructure object to create (`aws_instance`)
+                     with a local Terraform reference name (`my_ec2`).
+
+
+4. STEP 3: CONFIGURE & ATTACH IAM ROLE (`ec2-role-for-tf`)
+--------------------------------------------------------------------------------
+Why an IAM Role is Needed:
+- Running `terraform plan` without credentials throws:
+  `Error: No valid credential sources found ... no EC2 IMDS role found`
+- Attaching an IAM Role grants the host EC2 instance temporary permissions to
+  provision AWS resources securely without hardcoding access keys.
+
+Create Role Steps:
+1. Open AWS Console -> IAM -> Roles -> Create role.
+2. Trusted entity type : AWS service -> Use case: EC2 -> Next.
+3. Permissions policy  : Search and select `AmazonEC2FullAccess` -> Next.
+4. Role name           : `ec2-role-for-tf` -> Create role.
+
+Attach Role to Host EC2 Instance:
+1. Open EC2 Dashboard -> Instances -> Select `demo-tf` (or `demo-tf-ayusha`).
+2. Click Actions -> Security -> Modify IAM role.
+3. Select `ec2-role-for-tf` from the dropdown -> Update IAM role.
+
+
+5. STEP 4: TERRAFORM CORE WORKFLOW COMMANDS
+--------------------------------------------------------------------------------
+1. `terraform init`
+   - Initializes the working directory and downloads the required provider
+     plugins (e.g., `hashicorp/aws`).
+
+2. `terraform validate`
+   - Checks HCL syntax and internal configuration consistency
+     (`Success! The configuration is valid.`).
+
+3. `terraform plan`
+   - Previews the execution plan (`Plan: 1 to add, 0 to change, 0 to destroy`)
+     without making any changes in AWS.
+
+4. `terraform apply`
+   - Provisions the `t3.micro` EC2 instance (`terraform-ec2`) in AWS after
+     confirming with `yes`.
+   - Creates `terraform.tfstate` to track the live state of managed resources.
+
+5. `terraform destroy`
+   - Terminates and cleans up all resources defined in `main.tf` after
+     confirming with `yes`.
+
+
+6. VERIFIED COMMAND HISTORY SUMMARY
+--------------------------------------------------------------------------------
+  terraform -v
+  mkdir demo-tf && cd demo-tf
+  vim main.tf
+  terraform init
+  terraform validate
+  terraform plan
+  terraform apply
+  terraform destroy
+================================================================================
+```[cite: 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130]
+
+Let me know whenever you're ready to share **Terraform Day 2** or any of the remaining notes for your repository!

@@ -1,0 +1,126 @@
+================================================================================
+MODULE: ANSIBLE — DAY 1 (CONFIGURATION MANAGEMENT & INVENTORY SETUP)
+DATE: October 27, 2026
+TOPIC: Agentless Architecture, Localhost Setup, SCP Key Transfer & Remote Ping
+================================================================================
+
+1. WHAT IS ANSIBLE?
+--------------------------------------------------------------------------------
+- Ansible is an open-source, agentless Configuration Management and IT
+  automation tool written in YAML (human-readable syntax).
+- Purpose: Automate software installation, system updates, and configuration
+  across hundreds or thousands of servers from one central Control Node.
+- Agentless Architecture: No agent software needs to be installed on client
+  (managed) machines; Ansible connects over SSH and executes tasks via Python.
+
+
+2. CORE ANSIBLE TERMINOLOGIES
+--------------------------------------------------------------------------------
+- Inventory : A file (`hosts` or `inventory.ini`) defining the target machines
+              and host groups you want to manage.
+- Playbook  : A YAML file containing automation instructions and desired state.
+- Task      : A single action executed on target machines (e.g., installing a
+              package or updating a config file).
+- Module    : Pre-written reusable code executed by tasks (e.g., `ping`, `apt`,
+              `service`, `copy`).
+- Role      : A structured folder layout used for organizing tasks, variables,
+              and files in larger automation projects.
+
+
+3. LAB 1: LOCALHOST SETUP & PING TEST (`ansible-server`)
+--------------------------------------------------------------------------------
+1. Launch an Ubuntu EC2 instance (`ansible-server`, 15 GB storage) and connect.
+2. Install Ansible and verify version:
+     sudo apt update && sudo apt install ansible -y
+     ansible --version
+
+3. Create a local inventory file (`vim hosts`):
+     [local]
+     localhost ansible_connection=local
+
+4. Run an ad-hoc ping module test against the local inventory:
+     ansible all -i hosts -m ping
+
+   Expected Output:
+     localhost | SUCCESS => {
+         "changed": false,
+         "ping": "pong"
+     }
+
+
+4. LAB 2: CONTROL NODE TO MANAGED NODE (`webserver`) CONNECTION
+--------------------------------------------------------------------------------
+Architecture:
+- Control Node (`control` / `ansible-ec2`): Ubuntu t3.micro with Ansible installed.
+- Managed Node (`webserver`): Ubuntu t3.micro target server (no Ansible needed).
+
+Step 1: Transfer `.pem` Private Key to Control Node via SCP
+Run from your local terminal (where the `.pem` key is stored):
+  scp -i task_key.pem "task_key.pem" ubuntu@<CONTROL_PUBLIC_IP>:/home/ubuntu/
+
+Step 2: Set Restrictive Permissions on the Private Key
+On the Control Node:
+  chmod 400 task_key.pem
+  ls -l
+
+Step 3: Create Project Directory & Remote Inventory (`inventory.ini`)
+  mkdir ansible-webserver
+  cd ansible-webserver
+  vim inventory.ini
+
+Contents of `inventory.ini`:
+  [webservers]
+  web1 ansible_host=<WEBSERVER_PRIVATE_IP>
+  #webserver-2
+  #webserver-3
+  #webserver-4
+
+  [webservers:vars]
+  ansible_user=ubuntu
+  ansible_ssh_private_key_file=/home/ubuntu/task_key.pem
+  ansible_python_interpreter=/usr/bin/python3
+
+  (Note: Use the webserver's Private IP such as `172.31.6.86` or `172.31.31.236`
+  when both EC2 instances are in the same AWS VPC.)
+
+Step 4: Verify Inventory Parsing
+  ansible-inventory -i inventory.ini --list
+
+
+5. TROUBLESHOOTING SSH HOST KEY VERIFICATION & FINAL PING
+--------------------------------------------------------------------------------
+- Common First-Time Error:
+  Running `ansible webservers -i inventory.ini -m ping` before ever SSHing into
+  the target node fails with:
+    `web1 | UNREACHABLE! => {"msg": "Failed to connect to the host via ssh: Host key verification failed."}`
+
+- Resolution (Add Target Host Fingerprint to `~/.ssh/known_hosts`):
+  1. SSH once manually from the Control Node to the Managed Node's Private IP:
+       cd ~
+       ssh -i task_key.pem ubuntu@<WEBSERVER_PRIVATE_IP>
+  2. Type `yes` when prompted to trust the ED25519 fingerprint, then type `exit`.
+  3. Navigate back into `ansible-webserver/` (where `inventory.ini` lives) and
+     re-run the ping test:
+       cd ~/ansible-webserver
+       ansible webservers -i inventory.ini -m ping
+
+  Expected Output:
+    web1 | SUCCESS => {
+        "changed": false,
+        "ping": "pong"
+    }
+
+
+6. QUICK COMMAND REFERENCE
+--------------------------------------------------------------------------------
+  sudo apt update && sudo apt install ansible -y       # Install Ansible on Ubuntu
+  ansible --version                                    # Check Ansible & Python version
+  scp -i key.pem "key.pem" ubuntu@<IP>:/home/ubuntu/   # Upload PEM key to Control Node
+  chmod 400 key.pem                                    # Secure PEM key permissions
+  ansible-inventory -i inventory.ini --list            # Validate inventory JSON structure
+  ansible all -i hosts -m ping                         # Ping local inventory
+  ansible webservers -i inventory.ini -m ping          # Ping remote webservers group
+================================================================================
+```[cite: 144, 145, 146, 147, 148]
+
+Let me know whenever you're ready to share **Ansible Day 2** (Playbooks, YAML modules, Nginx/Apache deployment) or any remaining notes for your repository!

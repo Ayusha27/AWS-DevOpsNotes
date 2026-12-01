@@ -1,0 +1,71 @@
+================================================================================
+MODULE: GITHUB ACTIONS — DAY 1 (SCHEDULING WORKFLOWS & CRON JOBS)
+DATE: October 23, 2026 (Friday)
+TOPIC: Automated Scheduled Workflows with `schedule` (cron) & `workflow_dispatch`
+================================================================================
+
+1. OVERVIEW & REPOSITORY SETUP
+--------------------------------------------------------------------------------
+GitHub Actions allows you to automate workflows on a recurring schedule using
+POSIX cron syntax, as well as trigger them manually on demand for testing.
+
+Setup Steps:
+1. Create a new GitHub repository: `schedule-workflow`
+2. Navigate to: Actions -> New workflow -> Set up a workflow yourself
+3. Save the workflow file inside `.github/workflows/` (e.g., `main.yml` or `main1.yml`)
+
+
+2. WORKFLOW YAML CONFIGURATION (`.github/workflows/main1.yml`)
+--------------------------------------------------------------------------------
+name: schedule job007
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 0 * * *"   # minute (0), hour (0), day of month (*), month (*), day of week (*)
+
+jobs:
+  run-script:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Print message
+        run: echo "schedule workflow executed"
+
+
+3. KEY CONCEPTS & TRIGGERS EXPLAINED
+--------------------------------------------------------------------------------
+- `on:`
+  Defines the events that trigger the workflow.
+
+- `schedule:` & `cron: "0 0 * * *"`
+  * Runs the workflow automatically at 00:00 (midnight) every day.
+  * IMPORTANT: GitHub Actions always evaluates `cron` schedules in **UTC**,
+    not local time (00:00 UTC = 05:30 AM IST).
+  * Five-field cron format:
+      ┌───────────── minute (0 - 59)
+      │ ┌───────────── hour (0 - 23)
+      │ │ ┌───────────── day of the month (1 - 31)
+      │ │ │ ┌───────────── month (1 - 12)
+      │ │ │ │ ┌───────────── day of the week (0 - 6, Sunday = 0)
+      │ │ │ │ │
+      0 0 * * *
+
+- `workflow_dispatch:`
+  * Adds a manual **"Run workflow"** button in the GitHub Actions UI (where
+    you can select the branch, such as `main`, and click "Run workflow").
+  * Essential when testing scheduled workflows immediately without waiting
+    until midnight UTC.
+
+- `jobs:` -> `run-script:` -> `runs-on: ubuntu-latest`
+  * Provisions a fresh GitHub-hosted Ubuntu runner VM to execute the steps.
+
+
+4. VERIFYING EXECUTION
+--------------------------------------------------------------------------------
+1. Go to the **Actions** tab in the `schedule-workflow` repository.
+2. Select **schedule job007** from the left sidebar.
+3. Click **Run workflow** -> select branch `main` -> click **Run workflow**.
+4. Open the completed run -> `run-script` -> `Print message` to confirm:
+   `schedule workflow executed`
+================================================================================

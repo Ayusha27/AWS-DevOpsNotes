@@ -1,0 +1,213 @@
+================================================================================
+CAPSTONE PROJECT: AUTOMATED NGINX & E-COMMERCE DEPLOYMENT USING ANSIBLE
+MODULE: ANSIBLE — DAY 3 (FINAL CAPSTONE GUIDE)
+DATE: October 29, 2026
+================================================================================
+
+1. PROJECT OBJECTIVE & ARCHITECTURE OVERVIEW
+--------------------------------------------------------------------------------
+- Objective:
+  Automate the installation of Nginx and the deployment of a multi-page static
+  e-commerce website ("Zay eCommerce") onto a remote Ubuntu web server from a
+  centralized Ansible Control Node—without manually logging into the web server
+  to install packages or copy files.
+
+- Two-Node AWS Architecture:
+  1. Control Node (`ansible-server`):
+     * OS            : Ubuntu (AWS EC2)
+     * Software      : Ansible, Git, Unzip
+     * Security Group: Inbound SSH (Port 22)
+     * Role          : Stores the SSH private key (`.pem`), inventory file,
+                       YAML playbooks, and extracted website files; executes
+                       all automation over SSH.
+  2. Managed Node (`webserver`):
+     * OS            : Ubuntu (AWS EC2)
+     * Software      : Python 3 (built-in; no Ansible agent required), Nginx
+                       (installed automatically via Ansible playbook)
+     * Security Group: Inbound SSH (Port 22) + Inbound HTTP (Port 80)
+     * Role          : Serves the deployed Zay eCommerce website to users on
+                       `http://<WEBSERVER_PUBLIC_IP>`.
+
+
+2. STEP-BY-STEP IMPLEMENTATION GUIDE
+--------------------------------------------------------------------------------
+
+STEP 1: PROVISION AWS EC2 INSTANCES & SECURITY GROUPS
+1. Launch two Ubuntu EC2 instances in the same AWS region/VPC:
+   - Instance 1 (`ansible-server`): Allow inbound SSH (Port `22`).
+   - Instance 2 (`webserver`)     : Allow inbound SSH (Port `22`) and HTTP
+                                    (Port `80`, Source `0.0.0.0/0`).
+2. Note down:
+   - Public IP of `ansible-server` (for SSH & SCP from your local machine)
+   - Private IP of `webserver` (e.g., `172.31.29.108` or `172.31.8.122`, used
+     inside `inventory.ini` for fast internal VPC communication)
+   - Public IP of `webserver` (to view the live website in Chrome)
+
+
+STEP 2: INSTALL ANSIBLE & CREATE WORKSPACE ON CONTROL NODE
+1. Connect to `ansible-server` via SSH.
+2. Update apt repositories and install Ansible:
+     sudo apt update && sudo apt install ansible -y
+     ansible --version
+3. Create the project directory:
+     mkdir ~/ansible-webserver && cd ~/ansible-webserver
+
+
+STEP 3: TRANSFER PEM KEY & ESTABLISH INITIAL SSH TRUST
+1. From your local machine terminal (in the folder containing `task_key.pem`),
+   copy the private key to `ansible-server`:
+     scp -i task_key.pem "task_key.pem" ubuntu@<ANSIBLE_SERVER_PUBLIC_IP>:/home/ubuntu/
+2. On `ansible-server`, restrict key permissions (required by SSH):
+     chmod 400 /home/ubuntu/task_key.pem
+     ls -l /home/ubuntu/task_key.pem
+3. Perform a one-time manual SSH login from `ansible-server` to `webserver`'s
+   Private IP to register its host fingerprint in `~/.ssh/known_hosts`:
+     ssh -i /home/ubuntu/task_key.pem ubuntu@<WEBSERVER_PRIVATE_IP>
+     # Type 'yes' when prompted, then type 'exit' to return to ansible-server.
+
+
+STEP 4: CONFIGURE HOST-SPECIFIC INVENTORY (`~/ansible-webserver/inventory.ini`)
+1. Create `inventory.ini` inside `~/ansible-webserver`:
+     cd ~/ansible-webserver
+     vim inventory.ini
+
+2. Add the target host and connection variables (specifying the `.pem` key path
+   per host allows different servers to use different key pairs):
+     [webservers]
+     web1 ansible_host=<WEBSERVER_PRIVATE_IP> ansible_ssh_private_key_file=/home/ubuntu/task_key.pem
+     #web2 ansible_host=<WEB2_PRIVATE_IP> ansible_ssh_private_key_file=/home/ubuntu/other_key.pem
+
+     [webservers:vars]
+     ansible_user=ubuntu
+     ansible_python_interpreter=/usr/bin/python3
+
+3. Validate inventory parsing and test connectivity:
+     ansible webservers -i inventory.ini --list-hosts
+     ansible webservers -i inventory.ini -m ping
+   Expected result: `web1 | SUCCESS => {"changed": false, "ping": "pong"}`
+
+
+STEP 5: INSTALL NGINX VIA PLAYBOOK (`~/ansible-webserver/install-nginx.yml`)
+1. Create `install-nginx.yml` inside `~/ansible-webserver`:
+     vim install-nginx.yml
+
+     ---
+     - name: Install Nginx Web Server
+       hosts: webservers
+       become: yes
+
+       tasks:
+         - name: Install Nginx package
+           ansible.builtin.apt:
+             name: nginx
+             state: present
+             update_cache: yes
+
+2. Syntax-check and execute the playbook:
+     ansible-playbook -i inventory.ini install-nginx.yml --syntax-check
+     ansible-playbook -i inventory.ini install-nginx.yml
+
+3. Verify Nginx installation remotely using an ad-hoc command:
+     ansible webservers -i inventory.ini -m command -a "nginx -v"
+   Expected output: `nginx version: nginx/1.28.3 (Ubuntu)`
+
+
+STEP 6: CLONE & EXTRACT WEBSITE SOURCE FILES ON CONTROL NODE
+1. Clone the repository containing the zipped website template:
+     cd ~/ansible-webserver
+     git clone https://github.com/thawaresameer715-cyber/Linux_Project_ApacheServer.git
+     cd Linux_Project_ApacheServer/
+2. Install `unzip` and extract the archive into a clean folder:
+     sudo apt install unzip -y
+     unzip "Zay eCommerce website files.zip" -d zay-site-ayusha
+3. Navigate into the inner extracted directory (quoting the folder name because
+   it contains spaces) and run `pwd` to capture the exact source path:
+     cd "zay-site-ayusha/Zay eCommerce website files/"
+     ls
+     # Output: about.html  assets  contact.html  index.html  shop-single.html  shop.html
+     pwd
+     # Output: /home/ubuntu/ansible-webserver/Linux_Project_ApacheServer/zay-site-ayusha/Zay eCommerce website files
+
+
+STEP 7: DEPLOY WEBSITE CONTENT VIA PLAYBOOK (`~/ansible-webserver/deployment.yml`)
+1. Return to `~/ansible-webserver` and create `deployment.yml`:
+     cd ~/ansible-webserver
+     vim deployment.yml
+
+     ---
+     - name: Deploy Website Content to Nginx
+       hosts: webservers
+       become: yes
+
+       tasks:
+         - name: Copy website content to web root
+           ansible.builtin.copy:
+             src: "/home/ubuntu/ansible-webserver/Linux_Project_ApacheServer/zay-site-ayusha/Zay eCommerce website files/"
+             dest: /var/www/html/
+             owner: www-data
+             group: www-data
+             mode: '0644'
+
+2. Run the deployment playbook:
+     ansible-playbook -i inventory.ini deployment.yml
+
+
+STEP 8: VERIFY LIVE DEPLOYMENT
+1. Confirm `webserver`'s Security Group allows Inbound HTTP on Port `80`.
+2. Open `http://<WEBSERVER_PUBLIC_IP>` in a web browser.
+3. Verify that the Zay eCommerce storefront (`index.html`, CSS/JS in `assets/`,
+   `about.html`, `shop.html`, `contact.html`) loads properly.
+
+
+3. CRITICAL TECHNICAL DETAILS & TROUBLESHOOTING CHECKLIST
+--------------------------------------------------------------------------------
+- Trailing Slash `/` in `ansible.builtin.copy` `src`:
+  * WITH trailing `/` (`.../Zay eCommerce website files/`): Copies all files
+    and subfolders *inside* the directory directly into `/var/www/html/` so
+    `/var/www/html/index.html` is served at the root URL.
+  * WITHOUT trailing `/`: Copies the outer directory itself into `/var/www/html/`,
+    causing Nginx to still show the default welcome page at `/`.
+
+- Full Absolute Path on Control Node:
+  * `ansible.builtin.copy` looks for `src` on the Ansible Control Node by
+    default. Always include `/home/ubuntu/...` (verified via `pwd`); omitting
+    `/home/ubuntu` causes `Could not find or access ... on the Ansible Controller`.
+
+- Quoting Paths with Spaces:
+  * Always enclose `"Zay eCommerce website files"` in single or double quotes in
+    both shell commands (`cd`, `unzip`) and YAML strings.
+
+- File Ownership & Permissions (`www-data` & `0644`):
+  * Setting `owner: www-data`, `group: www-data`, and `mode: '0644'` ensures
+    the Nginx worker process can read and serve all static HTML, CSS, JS, and
+    image assets securely.
+
+- Working Directory & `-i inventory.ini`:
+  * Run `ansible` and `ansible-playbook` from `~/ansible-webserver` (where
+    `inventory.ini` is saved), or pass the full path
+    `-i /home/ubuntu/ansible-webserver/inventory.ini`.
+
+- Idempotency (Key Interview Concept):
+  * Both `install-nginx.yml` (`state: present`) and `deployment.yml` are
+    idempotent—running them multiple times safely ensures the desired state
+    without breaking existing configurations (`changed=0` if no files changed).
+
+
+4. COMPLETE COMMAND REFERENCE
+--------------------------------------------------------------------------------
+  sudo apt update && sudo apt install ansible -y
+  mkdir ~/ansible-webserver && cd ~/ansible-webserver
+  scp -i task_key.pem "task_key.pem" ubuntu@<ANSIBLE_SERVER_PUBLIC_IP>:/home/ubuntu/
+  chmod 400 /home/ubuntu/task_key.pem
+  ssh -i /home/ubuntu/task_key.pem ubuntu@<WEBSERVER_PRIVATE_IP>
+  ansible webservers -i inventory.ini --list-hosts
+  ansible webservers -i inventory.ini -m ping
+  ansible-playbook -i inventory.ini install-nginx.yml --syntax-check
+  ansible-playbook -i inventory.ini install-nginx.yml
+  ansible webservers -i inventory.ini -m command -a "nginx -v"
+  git clone https://github.com/thawaresameer715-cyber/Linux_Project_ApacheServer.git
+  sudo apt install unzip -y
+  unzip "Zay eCommerce website files.zip" -d zay-site-ayusha
+  ansible-playbook -i inventory.ini deployment.yml
+================================================================================
+```[cite: 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141]

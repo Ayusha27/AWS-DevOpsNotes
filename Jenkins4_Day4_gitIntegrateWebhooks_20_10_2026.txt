@@ -1,0 +1,95 @@
+================================================================================
+MODULE: JENKINS — DAY 4 (GITHUB WEBHOOK INTEGRATION & CI/CD)
+DATE: October 20, 2026
+TOPIC: Connecting GitHub Webhooks to Jenkins Pipelines for Automated Triggers
+================================================================================
+
+1. CORE CONCEPTS: CI vs. CD (INTERVIEW KEY POINT)
+--------------------------------------------------------------------------------
+- Continuous Integration (CI):
+  Automatically building, cloning, and testing code in Jenkins every time a
+  developer pushes changes to a GitHub repository.
+
+- Continuous Delivery vs. Continuous Deployment (CD):
+  * Continuous Delivery: Code is automatically built, tested, and packaged,
+    but pushing to the final production environment requires a manual approval
+    or manual trigger.
+  * Continuous Deployment: Fully automated end-to-end pipeline triggered by a
+    GitHub Webhook—every change that passes automated checks deploys directly
+    to production without manual intervention.
+
+
+2. STEP 1: CONFIGURE GITHUB WEBHOOK
+--------------------------------------------------------------------------------
+1. Log in to GitHub and create a repository (e.g., webhook-demo-ayusha).
+2. Navigate to: Repository -> Settings (under More) -> Webhooks -> Add webhook.
+3. Configure the Webhook fields:
+   - Payload URL:
+     http://<JENKINS_PUBLIC_IP>:8080/github-webhook/
+     (IMPORTANT: The trailing slash "/" after github-webhook is mandatory!)
+   - Content type:
+     application/x-www-form-urlencoded (or application/json)
+   - SSL verification:
+     Select "Disable (not recommended)" when using plain HTTP on port 8080.
+   - Trigger events:
+     Select "Send me everything" (or "Just the push event").
+4. Click "Add webhook".
+   - GitHub immediately sends a "ping" event to verify the connection.
+   - Check the "Recent Deliveries" tab for a green checkmark next to the ping
+     payload.
+
+
+3. STEP 2: VERIFY WEBHOOK DELIVERY IN JENKINS LOGS
+--------------------------------------------------------------------------------
+Connect to the Jenkins Master EC2 instance and tail the Jenkins system logs:
+
+  sudo journalctl -u jenkins -f
+
+Expected Log Output on Ping:
+  INFO o.j.p.g.w.s.PingGHEventSubscriber#onEvent: PING webhook received from repo <https://github.com/.../webhook-demo>!
+
+
+4. STEP 3: CONFIGURE JENKINS PIPELINE JOB FOR GITHUB TRIGGERS
+--------------------------------------------------------------------------------
+1. Open Jenkins Dashboard -> New Item -> Enter name (e.g., demo-webhook) ->
+   Select "Pipeline" -> Click OK.
+2. Under the "General" section:
+   - Check "GitHub project".
+   - Project URL: https://github.com/<username>/<repo-name>/
+     (Note: Include the trailing slash "/" here as well.)
+3. Under the "Triggers" section:
+   - Check "GitHub hook trigger for GITScm polling".
+4. Under the "Pipeline" section (Definition: Pipeline script):
+
+  pipeline {
+      agent any
+
+      stages {
+          stage('Cloning of repo') {
+              steps {
+                  git branch: 'main', url: 'https://github.com/<username>/<repo-name>.git'
+              }
+          }
+      }
+  }
+
+5. Click "Save".
+
+
+5. STEP 4: TEST END-TO-END AUTOMATED CI TRIGGER
+--------------------------------------------------------------------------------
+1. Create or update a file (e.g., a.txt) in your GitHub repository (either via
+   the GitHub web UI or by pushing from Git CLI).
+2. GitHub fires a POST push event to http://<JENKINS_IP>:8080/github-webhook/.
+3. Jenkins receives the webhook event and automatically starts a new build of
+   demo-webhook without clicking "Build Now".
+4. Open the build's Console Output to verify the repository was cloned on push.
+
+
+6. QUICK COMMAND & URL REFERENCE
+--------------------------------------------------------------------------------
+- Jenkins Webhook Endpoint : http://<JENKINS_PUBLIC_IP>:8080/github-webhook/
+- Monitor Jenkins Logs     : sudo journalctl -u jenkins -f
+- Check Jenkins Service    : sudo systemctl status jenkins
+- Clone Step in Groovy     : git branch: 'main', url: '<REPO_HTTPS_URL>.git'
+================================================================================

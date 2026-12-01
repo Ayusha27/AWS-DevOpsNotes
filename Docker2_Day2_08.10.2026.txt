@@ -1,0 +1,233 @@
+================================================================================
+
+           DOCKER & CONTAINERIZATION NOTES — DAY 02 (08.10.2026)
+
+================================================================================
+
+
+
+1. BUILDING CUSTOM DOCKER IMAGES WITH A DOCKERFILE
+
+--------------------------------------------------------------------------------
+
+[What is a Dockerfile?]
+
+- A plain-text script (named `Dockerfile` with a capital 'D' and no file 
+
+  extension) containing step-by-step instructions to build a custom Docker image 
+
+  on top of a base image (such as `nginx` or `ubuntu`).
+
+
+
+[Step 1: Set Up Project Directory & Webpage]
+
+  mkdir demo-docker
+
+  cd demo-docker
+
+  vim index.html
+
+  # Add HTML content and save (:wq):
+
+  <h1>Welcome to demo docker</h1>
+
+
+
+[Step 2: Write the Dockerfile]
+
+  vim Dockerfile
+
+
+
+  # --- Dockerfile Content ---
+
+  # 1. Specify the official base image
+
+  FROM nginx
+
+
+
+  # 2. Copy custom HTML file into Nginx's default web root inside container
+
+  # (Note: Standard path on official Nginx image is /usr/share/nginx/html/)
+
+  COPY index.html /usr/share/nginx/html/
+
+
+
+  # 3. Document that the container listens on port 80
+
+  EXPOSE 80
+
+
+
+  # 4. Keep Nginx running in the foreground so the container stays alive
+
+  CMD ["nginx", "-g", "daemon off;"]
+
+
+
+[Key Dockerfile Instructions Explained]
+
+- FROM   : Defines the starting base image (e.g., `nginx:latest`).
+
+- COPY   : Copies files from your local host build context into the container 
+
+           filesystem.
+
+- EXPOSE : Documents which network port the containerized application uses.
+
+- CMD    : Specifies the default command executed when the container starts. 
+
+           Running `"daemon off;"` keeps Nginx in the foreground—without this, 
+
+           the container would exit immediately after starting.
+
+
+
+
+
+2. BUILDING & RUNNING CUSTOM CONTAINERS
+
+--------------------------------------------------------------------------------
+
+[Build the Custom Image]
+
+  docker build -t mywebsite:v1 .
+
+    - `-t mywebsite:v1` : Tags the image with a name (`mywebsite`) and version (`v1`).
+
+    - `.` (dot)         : Specifies the current directory as the build context 
+
+                          where Docker looks for `Dockerfile` and `index.html`.
+
+
+
+Verify the newly built image:
+
+  docker images
+
+
+
+[Run Multiple Containers from the Same Image]
+
+- You can deploy multiple isolated instances of the same image on a single 
+
+  server by mapping each container to a distinct Host Port:
+
+
+
+  Container 1 (Port 82):
+
+    docker run -d -p 82:80 mywebsite:v1
+
+    -> Access via: http://<EC2-Public-IP>:82
+
+
+
+  Container 2 (Port 8080):
+
+    docker run -d -p 8080:80 mywebsite:v1
+
+    -> Access via: http://<EC2-Public-IP>:8080
+
+
+
+[Common Troubleshooting Pitfall (Observed in Lab)]
+
+- Error: `Unable to find image 'mywebsite:v1.' locally`
+
+- Cause: Accidentally adding a trailing dot `.` at the end of `docker run` 
+
+         (the dot `.` is ONLY used in `docker build`, NEVER in `docker run`).
+
+- Fix  : Run `docker run -d -p 82:80 mywebsite:v1` without the trailing dot.
+
+
+
+
+
+3. AWS EC2 LAB EXECUTION LOG (VERIFIED COMMAND HISTORY)
+
+--------------------------------------------------------------------------------
+
+(Remember to allow Custom TCP Port 82 in your EC2 Security Group Inbound Rules 
+
+to view the site in your browser at http://<Public-IP>:82)
+
+
+
+  1. sudo apt update
+
+  2. sudo apt install docker.io -y
+
+  3. docker --version
+
+  4. mkdir demo-docker && cd demo-docker
+
+  5. vim index.html
+
+  6. vim Dockerfile
+
+  7. sudo docker build -t mywebsite:v1 .
+
+  8. sudo docker run -d -p 82:80 mywebsite:v1
+
+  9. curl http://localhost:82
+
+     # Output: <h1> Welcome to demo dockere </h1>
+
+
+
+
+
+4. HOMEWORK TASKS & SOLUTIONS
+
+--------------------------------------------------------------------------------
+
+[Task 1: Build and deploy the custom `mywebsite:v1` container on Port 82]
+
+- Completed and verified locally (`curl http://localhost:82`) and publicly via 
+
+  EC2 Public IP (`http://3.81.115.8:82`).
+
+
+
+[Task 2: How to Run a Full Static Website (HTML/CSS/JS Folder) in a Container]
+
+To containerize an entire multi-file static website (e.g., Zay eCommerce template):
+
+
+
+1. Place your extracted website folder (e.g., `website-files/`) in the same 
+
+   directory as your `Dockerfile`.
+
+2. Update your `Dockerfile` to copy the entire folder's contents into Nginx's 
+
+   web root:
+
+
+
+   FROM nginx
+
+   RUN rm -rf /usr/share/nginx/html/*
+
+   COPY ./website-files/ /usr/share/nginx/html/
+
+   EXPOSE 80
+
+   CMD ["nginx", "-g", "daemon off;"]
+
+
+
+3. Build and run the static website container:
+
+   docker build -t zay-ecommerce:v1 .
+
+   docker run -d -p 8085:80 zay-ecommerce:v1
+
+4. Open Port 8085 in EC2 Security Group and visit: http://<EC2-Public-IP>:8085
+
+================================================================================

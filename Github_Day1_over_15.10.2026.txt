@@ -1,0 +1,349 @@
+================================================================================
+
+           GITHUB & REMOTE REPOSITORY NOTES — DAY 01 (15.10.2026)
+
+================================================================================
+
+
+
+1. CLONING VS. INITIALIZING & MARKDOWN README BASICS
+
+--------------------------------------------------------------------------------
+
+[Cloning a Remote GitHub Repository]
+
+  mkdir github-demo
+
+  cd github-demo/
+
+  git clone https://github.com/thawaresameer715-cyber/student-github-lab.git
+
+  cd student-github-lab/
+
+  ls
+
+
+
+*KEY RULE*: When you run `git clone`, DO NOT run `git init`. `git clone` 
+
+already downloads the `.git` directory, full commit history, branches, and 
+
+automatically configures the remote connection (`origin`).
+
+
+
+[Editing `README.md` with Markdown]
+
+- GitHub uses Markdown (`.md`) syntax to render `README.md` on your repository 
+
+  homepage.
+
+- Using `#` creates a primary H1 heading:
+
+  echo "# 303" >> README.md
+
+  cat README.md
+
+  git add .
+
+  git commit -m "303 added"
+
+  git log --oneline
+
+
+
+
+
+2. BRANCH RENAMING & REMOTE REPOSITORY LINKING (`origin`)
+
+--------------------------------------------------------------------------------
+
+[Checking & Renaming Branches (`git branch -M`)]
+
+- View current local branch (`*` indicates the active branch):
+
+  git branch
+
+
+
+- Rename the current branch forcefully (`-M` = move/rename):
+
+  git branch -M master      # Renames current branch to `master`
+
+  git branch -M main        # Renames current branch to `main`
+
+
+
+[Linking Local Server (Killercoda / EC2) to a GitHub Repository]
+
+- When starting a brand-new local repository (`git init`) and linking it to an 
+
+  empty GitHub repo for the first time:
+
+  git remote add origin <github-repo-url>
+
+
+
+- *Troubleshooting Note*: If you cloned the repo using `git clone`, running 
+
+  `git remote add origin ...` throws:
+
+  `error: remote origin already exists.`
+
+  because `git clone` already linked `origin` for you!
+
+
+
+- Verify configured remote fetch and push URLs:
+
+  git remote -v
+
+  # Output:
+
+  # origin  https://github.com/thawaresameer715-cyber/student-github-lab.git (fetch)
+
+  # origin  https://github.com/thawaresameer715-cyber/student-github-lab.git (push)
+
+
+
+
+
+3. GITHUB INTERVIEW QUESTIONS & ANSWERS (BEGINNER TO SENIOR)
+
+--------------------------------------------------------------------------------
+
+[Beginner Interview Questions]
+
+Q1. What is GitHub?
+
+A1. GitHub is a cloud-based platform for hosting Git repositories, managing 
+
+    version control, and collaborating on code via Pull Requests and Issues.
+
+
+
+Q2. What is a remote repository?
+
+A2. A version of your project repository hosted outside your local machine 
+
+    (e.g., on GitHub, GitLab, or Bitbucket) that enables team collaboration 
+
+    and off-site backup.
+
+
+
+Q3. What is `origin`?
+
+A3. `origin` is the conventional default alias/name Git assigns to the primary 
+
+    remote repository from which a project was cloned or to which it is linked.
+
+
+
+Q4. What does `git clone` do?
+
+A4. It creates a complete local copy of an existing remote repository, 
+
+    including all files, branches, commit history, and remote tracking setup.
+
+
+
+Q5. What does `git push` do?
+
+A5. It uploads committed snapshots from your local branch to the corresponding 
+
+    branch on the remote repository (e.g., `git push -u origin main`).
+
+
+
+
+
+[Intermediate Interview Questions]
+
+Q6. Difference between `git fetch` and `git pull`?
+
+A6. - `git fetch`: Downloads new commits, branches, and metadata from the 
+
+      remote into remote-tracking branches (`origin/main`) WITHOUT modifying 
+
+      your local working files.
+
+    - `git pull` : Executes `git fetch` followed immediately by integrating/
+
+      merging those changes into your active local branch.
+
+
+
+Q7. What is `origin/main`?
+
+A7. A read-only remote-tracking branch reference stored locally that represents 
+
+    the last known state of the `main` branch on the `origin` remote.
+
+
+
+Q8. What is `upstream`?
+
+A8. Depending on context:
+
+    1. In open-source/fork workflows: The original source repository from which 
+
+       you created your personal fork.
+
+    2. In branch tracking: The remote branch that a local branch is configured 
+
+       to track and pull from (set via `git push -u origin main`).
+
+
+
+Q9. Difference between a Fork and a Branch?
+
+A9. - Branch: A parallel line of development inside the SAME repository.
+
+    - Fork  : A completely separate server-side copy of an entire repository 
+
+              created under your own GitHub account/namespace.
+
+
+
+Q10. Difference between HTTPS and SSH for GitHub?
+
+A10. Both are secure protocols for connecting to GitHub:
+
+     - HTTPS: Authenticates using HTTPS credentials such as a Personal Access 
+
+       Token (PAT) or credential helper.
+
+     - SSH  : Authenticates passwordlessly using a cryptographic SSH key pair 
+
+       (Public key uploaded to GitHub + Private key stored on your machine).
+
+
+
+
+
+[Senior-Level Interview Questions]
+
+Q11. A developer says `git pull` is not bringing the latest changes. How do 
+
+     you troubleshoot?
+
+A11. Step-by-Step Diagnostic Flow:
+
+       Check current branch (`git status`)
+
+              |
+
+              v
+
+       Check upstream tracking branch (`git branch -vv`)
+
+              |
+
+              v
+
+       Verify remote repository URL (`git remote -v`)
+
+              |
+
+              v
+
+       Fetch latest remote references (`git fetch --all`)
+
+              |
+
+              v
+
+       Compare local vs. remote commit graph:
+
+       `git log --oneline --graph --decorate --all`
+
+
+
+Q12. Why might `git push` be rejected?
+
+A12. Common causes:
+
+     - Remote branch contains newer commits not yet pulled locally (non-fast-forward).
+
+     - Branch protection rules enabled (e.g., direct pushes to `main` blocked).
+
+     - Missing write permissions or expired PAT / invalid SSH key.
+
+     - Pushing to the wrong remote name or wrong branch name.
+
+     - Repository enforces a mandatory Pull Request (PR) review workflow.
+
+
+
+Q13. Why shouldn't developers routinely force-push (`git push --force`) to 
+
+     shared branches?
+
+A13. Force-pushing overwrites remote commit history, which can erase commits 
+
+     other teammates have already pulled or built upon—causing severe merge 
+
+     conflicts, broken builds, and lost work.
+
+
+
+Q14. How would you design GitHub access control for a DevOps team?
+
+A14. Enterprise Governance Flow:
+
+       Least Privilege Principle -> Organize Users into GitHub Teams -> 
+
+       Assign Granular Repository Permissions (Read / Write / Maintain) -> 
+
+       Enable Branch Protection Rules on `main`/`prod` -> Require Pull Requests -> 
+
+       Enforce Mandatory Peer Code Reviews -> Require Passing CI Status Checks -> 
+
+       Controlled Production Deployment.
+
+
+
+Q15. How does GitHub fit into a CI/CD pipeline?
+
+A15. *IMPORTANT INTERVIEW DISTINCTION*: GitHub itself is the source-control 
+
+     and collaboration platform—it triggers and integrates with CI/CD pipelines 
+
+     (such as GitHub Actions, Jenkins, or AWS CodePipeline):
+
+
+
+       Developer -> GitHub Push / Pull Request -> CI Pipeline Triggered
+
+                                                    ├── Build Artifact / Image
+
+                                                    ├── Run Automated Tests
+
+                                                    └── Security / Image Scan
+
+                                                             |
+
+                                                             v
+
+                                                  Manual / Policy Approval
+
+                                                             |
+
+                                                             v
+
+                                                  Production Deployment
+
+
+
+
+
+4. REFERENCE STUDY DOCUMENTS MENTIONED IN CLASS
+
+--------------------------------------------------------------------------------
+
+- `3. Git n github Interview Questions.docx`
+
+- `4. docker interview questions.docx`
+
+================================================================================

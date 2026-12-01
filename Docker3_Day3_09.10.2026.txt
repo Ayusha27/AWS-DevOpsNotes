@@ -1,0 +1,253 @@
+================================================================================
+
+           DOCKER & CONTAINERIZATION NOTES — DAY 03 (09.10.2026)
+
+================================================================================
+
+
+
+1. LIGHTWEIGHT BASE IMAGES (ALPINE LINUX)
+
+--------------------------------------------------------------------------------
+
+[Environment Check]
+
+- In Killercoda Ubuntu playground, Docker is pre-installed. Verify with:
+
+  docker --version
+
+
+
+[What is an Alpine Image?]
+
+- `alpine` (e.g., `nginx:alpine`, `httpd:2.4-alpine`) is a minimal, ultra-
+
+  lightweight Linux distribution (~5 MB base size) compared to standard Ubuntu/
+
+  Debian images (~60–160+ MB).
+
+- Benefits: Faster image pulls, smaller disk footprint, and reduced security 
+
+  attack surface.
+
+
+
+[Best Practice: Project Isolation]
+
+- Always create a dedicated directory for each new Docker project so the build 
+
+  context (`.`) only includes relevant files.
+
+
+
+
+
+2. LAB 1: CUSTOM NGINX ALPINE IMAGE (`web:q1`)
+
+--------------------------------------------------------------------------------
+
+[Step 1: Create Project Directory & Custom Webpage]
+
+  mkdir demo-docker
+
+  cd demo-docker/
+
+  vim index.html
+
+  # Add content and save (:wq):
+
+  <h1>welcome to docker demo</h1>
+
+
+
+[Step 2: Write the Dockerfile]
+
+  vim Dockerfile
+
+
+
+  # --- Dockerfile Content ---
+
+  FROM nginx:alpine
+
+  COPY . /usr/share/nginx/html/
+
+  EXPOSE 80
+
+  CMD ["nginx", "-g", "daemon off;"]
+
+
+
+[Step 3: Build & Run the Container]
+
+1. Build the custom image (`-t` sets image name and version tag):
+
+   docker build -t web:q1 .
+
+
+
+2. Verify image size (~62.9 MB vs ~163 MB for standard Nginx):
+
+   docker images
+
+
+
+3. Deploy container in detached mode (`-d`) on Host Port 80:
+
+   docker run -d -p 80:80 web:q1
+
+
+
+4. Verify live website in Killercoda Traffic/Ports preview on Port 80.
+
+
+
+
+
+3. MINI PROJECT 1: CONTAINERIZING AN E-COMMERCE WEBSITE WITH APACHE (`httpd`)
+
+--------------------------------------------------------------------------------
+
+[Step 1: Clone Website Repository & Extract Files]
+
+  cd ..
+
+  mkdir mini-1st-proj-docker
+
+  cd mini-1st-proj-docker
+
+  git clone https://github.com/thawaresameer715-cyber/Linux_Project_ApacheServer.git
+
+  cd Linux_Project_ApacheServer/
+
+  ls
+
+  # Available templates: 2117_infinite_loop.zip, Zay eCommerce website files.zip
+
+
+
+  # Extract the target template (Note: unzip is pre-installed in Killercoda; 
+
+  # on AWS EC2 run `sudo apt install unzip -y` first):
+
+  unzip 2117_infinite_loop.zip
+
+  cd 2117_infinite_loop
+
+  ls
+
+
+
+[Step 2: Create Dockerfile for Apache (`httpd:2.4-alpine`)]
+
+- Note: On Docker Hub, the official Apache HTTP Server image is named `httpd`.
+
+- Default Apache web root inside the `httpd` container is `/usr/local/apache2/htdocs/`.
+
+
+
+  vim Dockerfile
+
+
+
+  # --- Dockerfile Content ---
+
+  FROM httpd:2.4-alpine
+
+
+
+  # Remove default Apache index.html first
+
+  RUN rm -rf /usr/local/apache2/htdocs/*
+
+
+
+  # Copy website source files into Apache web root
+
+  COPY . /usr/local/apache2/htdocs/
+
+
+
+  EXPOSE 80
+
+
+
+  CMD ["httpd-foreground"]
+
+
+
+[Step 3: Build & Deploy on Port 81]
+
+  docker build -t inf:a1 .
+
+  docker images
+
+  docker run -d -p 81:80 inf:a1
+
+  # Verify live e-commerce website via Port 81.
+
+
+
+
+
+4. MINI PROJECT 2: RUNNING MULTIPLE WEB SERVERS ON ONE HOST & SHELL ACCESS
+
+--------------------------------------------------------------------------------
+
+[Why Docker Solves Traditional Web Server Conflicts]
+
+- On a traditional Linux server (bare-metal or EC2), installing both Nginx and 
+
+  Apache directly on the OS causes Port 80 conflicts—leaving one service 
+
+  inactive/failed unless you manually reconfigure server config files.
+
+- With Docker, you can run BOTH Nginx (`web:q1` on Port 80) and Apache 
+
+  (`inf:a1` on Port 81) simultaneously on the exact same host with zero conflict:
+
+
+
+  docker ps
+
+  # Output shows both containers running side by side:
+
+  # - web:q1  -> 0.0.0.0:80->80/tcp
+
+  # - inf:a1  -> 0.0.0.0:81->80/tcp
+
+
+
+[Cleanup of Unused Local Archives (Optional)]
+
+  cd ..
+
+  rm -r templatewo_596_electric_xtra.zip 'Zay eCommerce website files.zip'
+
+
+
+[Entering an Alpine Container Shell (`sh` vs `bash`) — Interview Tip]
+
+- Standard `docker exec -it <container_id> bash` FAILS on Alpine-based images 
+
+  with: `exec: "bash": executable file not found in $PATH` because Alpine ships 
+
+  with lightweight `sh` instead of `bash`.
+
+- Correct command to enter an Alpine container:
+
+  docker exec -it <container_id> sh
+
+  (Example: docker exec -it 06551 sh)
+
+
+
+- Inside `/usr/local/apache2 #`:
+
+  ls            # Displays htdocs, conf, logs, bin, etc.
+
+  cd /          # Navigates to container root filesystem
+
+  exit          # Exits container shell without stopping the container
+
+================================================================================

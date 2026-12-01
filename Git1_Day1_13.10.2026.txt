@@ -1,0 +1,217 @@
+================================================================================
+
+           GIT & VERSION CONTROL NOTES — DAY 01 (13.10.2026)
+
+================================================================================
+
+
+
+1. GIT ENVIRONMENT SETUP & CONFIGURATION
+
+--------------------------------------------------------------------------------
+
+[Installation Check]
+
+- Killercoda Ubuntu playground comes with Git pre-installed.
+
+- On a fresh Ubuntu AWS EC2 server, install Git using:
+
+  sudo apt update
+
+  sudo apt install git -y
+
+- Verify installation:
+
+  git --version
+
+
+
+[Configuring Git Author Identity — MANDATORY BEFORE FIRST COMMIT]
+
+- If you run `git commit` without setting your name and email, Git stops with:
+
+  `Author identity unknown — *** Please tell me who you are.`
+
+- Configure globally once per machine:
+
+  git config --global user.name "Ayusha Nayak"
+
+  git config --global user.email "ayushanayak2000@gmail.com"
+
+- Verify all active Git configuration settings:
+
+  git config --list
+
+
+
+
+
+2. THREE MAIN AREAS OF GIT (CORE ARCHITECTURE — INTERVIEW FOCUS)
+
+--------------------------------------------------------------------------------
+
+  +---------------------+    git add     +---------------------+   git commit   +---------------------+
+
+  |  Working Directory  | -------------> |    Staging Area     | -------------> |   Local Repository  |
+
+  |     (Workspace)     |                |       (Index)       |                |     (.git Store)    |
+
+  +---------------------+                +---------------------+                +---------------------+
+
+    Your editable files                    Prepared changes                       Permanent commit
+
+    (Untracked / Modified)                 (Staged for snapshot)                  history & snapshots
+
+            ^                                       |
+
+            +-------- git restore --staged ---------+ (Unstage changes)
+
+
+
+File Lifecycle Progression:
+
+  Untracked / Modified  --->  Staged (`git add`)  --->  Committed (`git commit`)
+
+
+
+
+
+3. STEP-BY-STEP PRACTICAL LAB WORKFLOW
+
+--------------------------------------------------------------------------------
+
+[Step 1: Initialize a New Git Repository]
+
+  mkdir git-demo
+
+  cd git-demo/
+
+  git init
+
+  # Creates the hidden `.git/` folder (`/root/git-demo/.git/`) that tracks 
+
+  # all repository history and branches (default branch: `master` or `main`).
+
+
+
+  Check current repository status:
+
+  git status
+
+  # Output: "On branch master — No commits yet — nothing to commit"
+
+
+
+[Step 2: Create & Populate a File Without Opening an Editor]
+
+  touch notes.txt
+
+  echo "Git day1" > notes.txt     # Redirects text directly into `notes.txt`
+
+  cat notes.txt                   # Verifies file contents
+
+  git status                      # Shows `notes.txt` in RED under "Untracked files"
+
+
+
+[Step 3: Stage & Commit Changes]
+
+- Stage a specific file:
+
+  git add notes.txt
+
+- Or stage ALL new/modified files in the current directory at once:
+
+  git add .
+
+- Check status (file appears in GREEN under "Changes to be committed"):
+
+  git status
+
+- Save permanent snapshot with a descriptive message:
+
+  git commit -m "first commit"
+
+- Verify clean working tree:
+
+  git status
+
+  # Output: "nothing to commit, working tree clean"
+
+
+
+[Step 4: Modifying Files & Unstaging (`git restore --staged`)]
+
+- When an already-tracked file (`notes.txt`) is modified, `git status` shows it 
+
+  in RED under "Changes not staged for commit".
+
+- Stage the modification:
+
+  git add .
+
+- Undo staging (move file back from Staging Area to Working Directory without 
+
+  losing your file edits):
+
+  git restore --staged notes.txt
+
+  git status
+
+- Re-stage and commit the final update:
+
+  git add .
+
+  git commit -m "DevOps added"
+
+
+
+
+
+4. VIEWING COMMIT HISTORY (`git log`)
+
+--------------------------------------------------------------------------------
+
+- View full commit history (commit hash, author, date, full message):
+
+  git log
+
+
+
+- View compact one-line commit summary (short commit hash + message):
+
+  git log --oneline
+
+  # Example Output:
+
+  # 2e19c49 (HEAD -> master) DevOps added
+
+  # dfbb2f3 first commit
+
+
+
+
+
+5. QUICK COMMAND REFERENCE — GIT DAY 01
+
+--------------------------------------------------------------------------------
+
+- git init                       : Initialize a new local Git repository
+
+- git config --global user.name  : Set author name for commits
+
+- git config --global user.email : Set author email for commits
+
+- git config --list              : Display active Git configuration
+
+- git status                     : Check untracked, modified, and staged files
+
+- git add <file> / git add .     : Move changes to the Staging Area
+
+- git restore --staged <file>    : Unstage a file back to the Working Directory
+
+- git commit -m "<message>"      : Save staged snapshot to local repository
+
+- git log / git log --oneline    : View repository commit history
+
+================================================================================

@@ -1,0 +1,261 @@
+================================================================================
+
+       DOCKER & CONTAINERIZATION NOTES — DAY 05 / FINAL CLASS (13.10.2026)
+
+================================================================================
+
+
+
+1. DOCKER HUB OVERVIEW & ACCOUNT SETUP
+
+--------------------------------------------------------------------------------
+
+[What is Docker Hub?]
+
+- Docker Hub (hub.docker.com) is the official cloud-based container registry 
+
+  where developers and DevOps engineers store, version, share, and pull both 
+
+  official base images (`nginx`, `ubuntu`, `mysql`) and custom-built images.
+
+- Why push custom images? : Stores reusable, pre-configured application builds 
+
+  in the cloud so they can be pulled and deployed on any server (EC2, local, 
+
+  or Kubernetes) anytime in the future.
+
+
+
+[Creating & Configuring a Docker Hub Account]
+
+1. Visit https://hub.docker.com -> Click **Sign Up** -> Select **Continue with 
+
+   Google** (or email).
+
+2. Choose a unique Docker Hub Username (e.g., `ayusha27`).
+
+3. *IMPORTANT STEP FOR CLI LOGIN*:
+
+   - If you signed up using "Continue with Google", you do not have a standalone 
+
+     password yet.
+
+   - Go to Account Settings / Security -> **Reset Password** (or generate a 
+
+     **Personal Access Token (PAT)** at https://app.docker.com/settings) so 
+
+     you can authenticate from your Linux / Killercoda terminal.
+
+
+
+
+
+2. BUILDING & TESTING A CUSTOM IMAGE LOCALLY
+
+--------------------------------------------------------------------------------
+
+[Step 1: Create Project Directory & Custom Webpage]
+
+  mkdir demo-dockerHub
+
+  cd demo-dockerHub/
+
+  vim index.html
+
+  # Add HTML content and save (:wq!):
+
+  <h1>Only quality people</h1>
+
+
+
+[Step 2: Write the Dockerfile]
+
+  vim Dockerfile
+
+  # Add instructions and save (:wq!):
+
+  FROM nginx
+
+  COPY . /usr/share/nginx/html
+
+
+
+[Step 3: Build & Verify Local Image]
+
+  docker build -t demo-web:a1 .
+
+  docker images
+
+  docker run -d -p 80:80 demo-web:a1
+
+
+
+
+
+3. TAGGING & PUSHING CUSTOM IMAGES TO DOCKER HUB
+
+--------------------------------------------------------------------------------
+
+[Step 1: Authenticate Docker CLI with Docker Hub]
+
+  docker login -u <your-dockerhub-username>
+
+  # Example: docker login -u ayusha27
+
+  # Enter your password or Personal Access Token (PAT) -> "Login Succeeded"
+
+
+
+[Step 2: Tag the Image with Your Docker Hub Namespace — MANDATORY]
+
+- Docker Hub requires images to follow the format `<username>/<repo-name>:<tag>` 
+
+  before pushing so it knows which account repository to upload to.
+
+
+
+  Syntax  : docker tag <local-image>:<tag> <username>/<repo-name>:<tag>
+
+  Example : docker tag demo-web:a1 ayusha27/demo-ayusha:a1
+
+  (Class Demo Example: docker tag demo-web:a1 sameerthaware/demo-web:a1)
+
+
+
+  Verify both tags appear pointing to the same Image ID:
+
+  docker images
+
+
+
+[Step 3: Push the Tagged Image to Docker Hub]
+
+  Syntax  : docker push <username>/<repo-name>:<tag>
+
+  Example : docker push ayusha27/demo-ayusha:a1
+
+  (Class Demo Example: docker push sameerthaware/demo-web:a1)
+
+
+
+- Verify in browser at https://hub.docker.com -> Repositories:
+
+  Your public repository (e.g., `ayusha27/demo-ayusha`) is now live with tag `a1`!
+
+
+
+
+
+4. CLEANUP, PULLING & REDEPLOYING FROM DOCKER HUB
+
+--------------------------------------------------------------------------------
+
+[Step 1: Force Remove All Running & Stopped Containers (Bulk Cleanup)]
+
+  docker rm -f $(docker ps -aq)
+
+    - `docker ps -aq` : Lists ONLY the Container IDs (`-q` = quiet) of ALL 
+
+                        containers (`-a` = running + stopped).
+
+    - `docker rm -f`  : Force-removes every container ID returned.
+
+  Verify: docker ps -a  (Empty list)
+
+
+
+[Step 2: Remove Local Images to Simulate a Fresh Server]
+
+  docker rmi <username>/<repo-name>:<tag> <local-image>:<tag>
+
+  Example: docker rmi sameerthaware/demo-web:a1 demo-web:a1
+
+  Verify: docker images  (Empty list)
+
+
+
+[Step 3: Pull Image Directly from Docker Hub & Deploy on Port 95]
+
+  Syntax  : docker pull <username>/<repo-name>:<tag>
+
+  Example : docker pull ayusha27/demo-ayusha:a1
+
+
+
+  Verify downloaded image:
+
+  docker images
+
+
+
+  Deploy container from pulled Docker Hub image on Host Port 95:
+
+  docker run -d -p 95:80 ayusha27/demo-ayusha:a1
+
+
+
+
+
+5. MASTER DOCKER COMMAND CHEAT SHEET (DAYS 1–5 SUMMARY)
+
+--------------------------------------------------------------------------------
+
+[System & Info]
+
+- docker --version                   : Check installed Docker version
+
+- docker login -u <user>             : Log in to Docker Hub registry
+
+
+
+[Images & Registry]
+
+- docker images                      : List all local Docker images
+
+- docker build -t <name>:<tag> .     : Build image from Dockerfile in current dir
+
+- docker tag <src> <user>/<repo:tag> : Tag image for Docker Hub push
+
+- docker push <user>/<repo:tag>      : Upload image to Docker Hub
+
+- docker pull <user>/<repo:tag>      : Download image from Docker Hub
+
+- docker rmi <image_name_or_id>      : Remove local Docker image
+
+
+
+[Containers]
+
+- docker ps                          : List currently running containers
+
+- docker ps -a                       : List all containers (running & stopped)
+
+- docker run -d -p 80:80 <image>     : Run container in background with port map
+
+- docker run -it --name <name> ubuntu: Run interactive container with terminal
+
+- docker exec -it <id> bash (or sh)  : Enter shell of a running container
+
+- docker stop <id> / docker start <id>: Stop or restart a container
+
+- docker rm <id>                     : Remove a stopped container
+
+- docker rm -f $(docker ps -aq)      : Force-delete ALL containers at once
+
+
+
+[Networking & Compose]
+
+- docker network ls                  : List Docker networks
+
+- docker network create <net>        : Create custom bridge network
+
+- docker network inspect <net>       : View network details & connected containers
+
+- docker network rm <net>            : Delete a custom network
+
+- docker-compose up -d               : Start multi-container stack in background
+
+- docker-compose down                : Stop & remove Compose containers/networks
+
+================================================================================

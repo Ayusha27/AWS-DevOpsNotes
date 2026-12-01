@@ -1,0 +1,120 @@
+================================================================================
+MODULE: ANSIBLE — DAY 2 (AD-HOC COMMANDS, PLAYBOOKS & STATIC WEBSITE DEPLOYMENT)
+DATE: October 28, 2026
+TOPIC: Remote Ad-Hoc Commands, Nginx Installation Playbook & HTML Deployment
+================================================================================
+
+1. INFRASTRUCTURE & INVENTORY SETUP
+--------------------------------------------------------------------------------
+EC2 Instances Provisioned (Ubuntu, t3.micro, 15 GB storage):
+- Control Node : `ansible-server` (Ansible installed)
+- Managed Node : `webserver` (target server; ensure inbound ports 22 SSH and
+                 80 HTTP are open in its Security Group)
+
+Key Upload & Permissions on Control Node (`ansible-server`):
+  scp -i task_key.pem "task_key.pem" ubuntu@<CONTROL_PUBLIC_IP>:/home/ubuntu/
+  chmod 400 task_key.pem
+  mkdir ansible-web && cd ansible-web
+
+Inventory File (`inventory.ini`):
+  [webservers]
+  web1 ansible_host=<WEBSERVER_PRIVATE_IP>
+
+  [webservers:vars]
+  ansible_user=ubuntu
+  ansible_ssh_private_key_file=/home/ubuntu/task_key.pem
+  ansible_python_interpreter=/usr/bin/python3
+
+  (Note: Ensure the group name `[webservers]` in `inventory.ini` matches the
+  `hosts: webservers` target in your playbooks, and verify the filename spelling
+  when passing `-i inventory.ini`.)
+
+Verify Inventory & Initial SSH Trust:
+  ansible-inventory -i inventory.ini --list
+  ssh -i ../task_key.pem ubuntu@<WEBSERVER_PRIVATE_IP>   # Type 'yes', then 'exit'
+  ansible webservers -i inventory.ini -m ping
+
+
+2. REMOTE AD-HOC COMMANDS (`-m command`)
+--------------------------------------------------------------------------------
+Ad-hoc commands execute a single module directly on managed nodes without
+writing a playbook:
+
+- Check OS details on the managed `webserver` from `ansible-server`:
+    ansible webservers -i inventory.ini -m command -a "cat /etc/os-release"
+
+- Check if Nginx is installed on `webserver` (fails with `rc=2` before install):
+    ansible webservers -i inventory.ini -m command -a "nginx -v"
+
+
+3. PLAYBOOK 1: INSTALL & START NGINX (`install-nginx.yml`)
+--------------------------------------------------------------------------------
+YAML Playbook Rules:
+- Always begins with three dashes (`---`).
+- Strict 2-space indentation (no tabs).
+- `become: yes` (or `become: true`) runs tasks with `sudo` privileges.
+
+Playbook (`install-nginx.yml`):
+  ---
+  - name: install and start nginx
+    hosts: webservers
+    become: yes
+
+    tasks:
+      - name: install-nginx
+        ansible.builtin.apt:
+          name: nginx
+          state: present
+          update_cache: yes
+
+Syntax Check & Execution:
+  ansible-playbook -i inventory.ini install-nginx.yml --syntax-check
+  ansible-playbook -i inventory.ini install-nginx.yml
+
+Verification:
+- From `ansible-server` via ad-hoc command:
+    ansible webservers -i inventory.ini -m command -a "nginx -v"
+- Or directly on `webserver`:
+    nginx -v
+    sudo systemctl status nginx
+
+
+4. PLAYBOOK 2: DEPLOY STATIC WEBSITE (`deployment-webpage.yml`)
+--------------------------------------------------------------------------------
+Step 1: Create `index.html` inside `~/ansible-web/` on `ansible-server`:
+  vim index.html
+
+Step 2: Create Deployment Playbook (`deployment-webpage.yml`):
+  ---
+  - name: deploy html page using ansible
+    hosts: webservers
+    become: true
+
+    tasks:
+      - name: Copy in the nginx default path
+        ansible.builtin.copy:
+          src: index.html
+          dest: /var/www/html/index.html
+          owner: root
+          group: root
+          mode: '0644'
+
+Step 3: Execute Deployment Playbook:
+  ansible-playbook -i inventory.ini deployment-webpage.yml
+
+Step 4: Verify in Browser:
+- Ensure port `80` (HTTP) is allowed in the `webserver` EC2 Security Group.
+- Open `http://<WEBSERVER_PUBLIC_IP>` in a browser to view the deployed page.
+
+
+5. QUICK COMMAND REFERENCE
+--------------------------------------------------------------------------------
+  ansible webservers -i inventory.ini -m command -a "cat /etc/os-release"
+  ansible webservers -i inventory.ini -m command -a "nginx -v"
+  ansible-playbook -i inventory.ini install-nginx.yml --syntax-check
+  ansible-playbook -i inventory.ini install-nginx.yml
+  ansible-playbook -i inventory.ini deployment-webpage.yml
+================================================================================
+```[cite: 149, 150, 151]
+
+Do you have any additional screenshots from October 28 (such as the `deployment-webpage.yml` execution output or the live webpage in Chrome), or are you ready to move on to the next day's notes?

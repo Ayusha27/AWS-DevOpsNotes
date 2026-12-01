@@ -1,0 +1,303 @@
+================================================================================
+
+           JENKINS CI/CD NOTES — DAY 02 (16.10.2026)
+
+================================================================================
+
+
+
+1. AUTOMATED JENKINS INSTALLATION VIA SHELL SCRIPT (`jk-install.sh`)
+
+--------------------------------------------------------------------------------
+
+[Server & Network Prerequisites]
+
+- EC2 Instance Spec : 4 GB RAM (`t3.medium` / `t2.medium`) + 30 GB EBS storage.
+
+- Security Group    : Inbound rule allowing Custom TCP Port **8080** (`0.0.0.0/0`).
+
+
+
+[Creating & Running `jk-install.sh`]
+
+  sudo apt update
+
+  mkdir demo-jenkins && cd demo-jenkins
+
+  vim jk-install.sh
+
+
+
+  # --- jk-install.sh Content ---
+
+  #!/bin/bash
+
+  sudo apt update
+
+  sudo apt install fontconfig openjdk-21-jre -y
+
+  java -version
+
+
+
+  sudo wget -O /etc/apt/keyrings/jenkins-keyring.asc \
+
+    https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
+
+
+
+  echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc]" \
+
+    https://pkg.jenkins.io/debian-stable binary/ | sudo tee \
+
+    /etc/apt/sources.list.d/jenkins.list > /dev/null
+
+
+
+  sudo apt update
+
+  sudo apt install jenkins -y
+
+
+
+  # Grant execute permission and run:
+
+  sudo chmod +x jk-install.sh
+
+  ./jk-install.sh
+
+
+
+[Post-Install Setup]
+
+1. Retrieve unlock password:
+
+   sudo cat /var/lib/jenkins/secrets/initialAdminPassword
+
+2. Open `http://<EC2-PUBLIC-IP>:8080`, paste password, and click 
+
+   **Install suggested plugins**.
+
+
+
+
+
+2. FREESTYLE PROJECTS & EXECUTE SHELL (`demo-freestyle-job`)
+
+--------------------------------------------------------------------------------
+
+[Step-by-Step Freestyle Job Setup]
+
+1. Dashboard -> **New Item** -> Name: `demo-freestyle-job` -> Select 
+
+   **Freestyle project** -> **OK**.
+
+2. Scroll to **Build Steps** -> **Add build step** -> **Execute shell**.
+
+3. Enter Linux shell commands:
+
+   echo "Hi everyone"
+
+   mkdir -p "DevOps101"
+
+   echo "My Dir is created"
+
+4. Click **Save** -> **Build Now**.
+
+
+
+[Verifying Output & Jenkins Workspace Path]
+
+- Open **Console Output** to confirm `Finished: SUCCESS`.
+
+- Default Jenkins Controller Workspace Location:
+
+  `/var/lib/jenkins/workspace/demo-freestyle-job/`
+
+  (Verify via terminal: `cd /var/lib/jenkins/workspace/demo-freestyle-job && ls` 
+
+  -> displays `DevOps101`).
+
+
+
+
+
+3. DECLARATIVE GROOVY PIPELINES & STAGE VIEW PLUGIN
+
+--------------------------------------------------------------------------------
+
+[Why Pipelines Over Freestyle Jobs? — Industry Standard]
+
+- Pipelines define the entire CI/CD workflow as code (using **Groovy** syntax), 
+
+  supporting multi-stage execution, parallel tasks, version control (`Jenkinsfile`), 
+
+  and clear stage-by-stage failure isolation.
+
+
+
+[Installing Pipeline Stage View Plugin]
+
+- Navigate to **Manage Jenkins** -> **Plugins** -> **Available plugins** -> 
+
+  Search & install **Pipeline: Stage View** -> Restart Jenkins if prompted.
+
+
+
+[Multi-Stage Pipeline Script (`jk-pipeline-job`)]
+
+1. **New Item** -> Name: `jk-pipeline-job` -> Select **Pipeline** -> **OK**.
+
+2. Under **Pipeline -> Definition**, choose **Pipeline script** (`Use Groovy Sandbox`):
+
+
+
+   pipeline {
+
+       agent any
+
+
+
+       stages {
+
+           stage('Hello') {
+
+               steps {
+
+                   echo 'Hello World'
+
+               }
+
+           }
+
+           stage('Create Directory') {
+
+               steps {
+
+                   sh 'mkdir -p DevOps101'
+
+               }
+
+           }
+
+           stage('Final Message') {
+
+               steps {
+
+                   echo 'Directory created successfully'
+
+               }
+
+           }
+
+       }
+
+   }
+
+
+
+3. Click **Save** -> **Build Now**.
+
+   *(Note: Jenkins creates `/var/lib/jenkins/workspace/jk-pipeline-job` alongside 
+
+   a temporary `jk-pipeline-job@tmp` folder during execution, which can be safely 
+
+   ignored.)*
+
+
+
+
+
+4. DISTRIBUTED BUILDS: RUNNING PIPELINES ON A CONNECTED AGENT NODE
+
+--------------------------------------------------------------------------------
+
+[Master/Controller vs. Agent Architecture]
+
+- In production environments, builds are offloaded from the Jenkins Controller 
+
+  to dedicated **Agent (Worker) Nodes** using node labels so the main server 
+
+  remains lightweight and responsive.
+
+
+
+[Targeting a Specific Agent via Label (`demo-pipeline`)]
+
+1. Launch and connect your Agent node (e.g., `agent1` with label `Agent1` / 
+
+   `agent1` and remote workspace `/home/ubuntu/workspace`).
+
+2. Create a new Pipeline job named `demo-pipeline`.
+
+3. Replace `agent any` with `agent { label '<your-agent-label>' }` so Jenkins 
+
+   schedules all stages exclusively on that worker node:
+
+
+
+   pipeline {
+
+       agent { label 'Agent1' }
+
+
+
+       stages {
+
+           stage('Hello') {
+
+               steps {
+
+                   echo 'Hello World'
+
+               }
+
+           }
+
+           stage('Create Directory') {
+
+               steps {
+
+                   sh 'mkdir -p agentdevops'
+
+               }
+
+           }
+
+           stage('Send Message') {
+
+               steps {
+
+                   echo 'new directory created'
+
+               }
+
+           }
+
+       }
+
+   }
+
+
+
+4. Click **Save** -> **Build Now** -> Open **Console Output**:
+
+   - Confirms: `Running on agent1 in /home/ubuntu/workspace/demo-pipeline`
+
+   - Executes `mkdir -p agentdevops` directly on the Agent EC2 instance 
+
+     (`/home/ubuntu/workspace/demo-pipeline/agentdevops`) -> `Finished: SUCCESS`.
+
+
+
+
+
+5. UPCOMING MINI-PROJECT PREVIEW (`1st-jk-miniproject`)
+
+--------------------------------------------------------------------------------
+
+- Objective  : Automated static web-hosting deployment using Jenkins.
+
+- Tech Stack : Jenkins Pipeline + Shell Scripting + Docker containers.
+
+================================================================================

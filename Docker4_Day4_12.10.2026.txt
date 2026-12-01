@@ -1,0 +1,425 @@
+================================================================================
+
+           DOCKER & CONTAINERIZATION NOTES — DAY 04 (12.10.2026)
+
+================================================================================
+
+
+
+1. DOCKER NETWORKING (BRIDGE VS. HOST & CONTAINER COMMUNICATION)
+
+--------------------------------------------------------------------------------
+
+[Inspecting Existing Networks & Volumes]
+
+- List all Docker networks : docker network ls
+
+- List all Docker volumes  : docker volume ls
+
+
+
+[Default vs. User-Defined Network Drivers — Interview Focus]
+
+- Default networks on Docker:
+
+    1. `bridge` (driver: bridge) -> Default network if none is specified.
+
+    2. `host`   (driver: host)   -> Shares host machine's network stack directly.
+
+    3. `none`   (driver: null)   -> Completely isolated (no networking).
+
+- *CRITICAL INTERVIEW RULE*:
+
+    When you create a custom user-defined network (`docker network create ...`), 
+
+    Docker automatically assigns the **`bridge`** driver by default. Custom 
+
+    bridge networks provide built-in automatic DNS resolution, allowing 
+
+    containers on the same network to ping/reach each other by **container name**.
+
+
+
+[Lab 1: Creating Custom Networks & Testing Container-to-Container Ping]
+
+1. Create custom bridge networks:
+
+   docker network create mynetwork
+
+   docker network create project-network
+
+   docker network ls
+
+
+
+2. Launch containers (`app1` & `app2` on `project-network`, `xyz` on default):
+
+   docker run -dit --name app1 --network project-network ubuntu
+
+   docker run -dit --name app2 --network project-network ubuntu
+
+   docker run -dit --name xyz ubuntu
+
+   docker ps
+
+
+
+3. Enter `app1` and install `ping` utility (minimal Ubuntu images omit `ping` 
+
+   and `sudo` by default):
+
+   docker exec -it app1 bash
+
+   apt update
+
+   apt install iputils-ping -y
+
+
+
+4. Test connectivity between containers:
+
+   ping app2    # SUCCEEDS (both containers are attached to `project-network`)
+
+   exit
+
+
+
+[Dynamic Network Management Commands]
+
+- Attach a running container (`xyz`) to an existing network:
+
+  docker network connect project-network xyz
+
+
+
+- Inspect network subnet, gateway, and attached container IPs:
+
+  docker network inspect project-network
+
+
+
+- Disconnect a container from a network:
+
+  docker network disconnect project-network app2
+
+
+
+- Remove an unused custom network:
+
+  docker network rm mynetwork
+
+
+
+
+
+2. DOCKER COMPOSE (MULTI-CONTAINER ORCHESTRATION)
+
+--------------------------------------------------------------------------------
+
+[What is Docker Compose?]
+
+- A declarative YAML-based tool (`compose.yml` or `docker-compose.yml`) used to 
+
+  define, network, start, and tear down multi-container applications with a 
+
+  single command instead of running multiple manual `docker run` commands.
+
+
+
+[Installation & CLI Syntax Note]
+
+- Ubuntu / AWS EC2 installation : sudo apt install docker-compose -y
+
+- CLI Commands (depends on Compose v1 vs. v2 plugin installed):
+
+    * Start stack in background : docker-compose up -d   (or `docker compose up -d`)
+
+    * Stop & remove stack       : docker-compose down    (or `docker compose down`)
+
+
+
+[Lab 2: 1-Tier Single Service Compose (`compose.yml`)]
+
+  mkdir demo-docker && cd demo-docker
+
+  vim compose.yml
+
+
+
+  version: '3'
+
+
+
+  services:
+
+    nginx:
+
+      image: nginx
+
+      ports:
+
+        - "83:80"
+
+
+
+  # Run: docker-compose up -d  (Creates default network & starts container on 83)
+
+
+
+[Lab 3: 2-Tier Architecture (`web` Frontend + `db` MySQL Database)]
+
+  cd ..
+
+  mkdir demo-2tier && cd demo-2tier
+
+  vim compose.yml
+
+
+
+  version: '3'
+
+
+
+  services:
+
+    web:
+
+      image: nginx
+
+      ports:
+
+        - "85:80"
+
+    db:
+
+      image: mysql
+
+      environment:
+
+        MYSQL_ROOT_PASSWORD: password123
+
+
+
+  # Run: docker-compose up -d  -> Verify with `docker ps` & `docker network ls`
+
+  # Cleanup: docker-compose down
+
+
+
+[Lab 4: 2-Tier Compose with Explicit Custom Bridge Network (`mynetwork`)]
+
+- Adding `name: mynetwork` under the top-level `networks:` block prevents Docker 
+
+  Compose from prefixing the folder name (`demo-2tier_mynetwork`).
+
+
+
+  version: '3'
+
+
+
+  services:
+
+    web:
+
+      image: nginx
+
+      ports:
+
+        - "85:80"
+
+      networks:
+
+        - mynetwork
+
+
+
+    db:
+
+      image: mysql
+
+      environment:
+
+        MYSQL_ROOT_PASSWORD: password123
+
+      networks:
+
+        - mynetwork
+
+
+
+  networks:
+
+    mynetwork:
+
+      name: mynetwork
+
+      driver: bridge
+
+
+
+
+
+3. FOUR WAYS TO DEPLOY A STATIC WEBSITE (PROGRESSION SUMMARY)
+
+--------------------------------------------------------------------------------
+
+  Method 1 : Manual Linux setup (`apt install apache2` / `nginx` + `scp`)
+
+  Method 2 : Automated Bash Shell Scripting (`.sh` / EC2 User Data)
+
+  Method 3 : Custom Docker Image (`Dockerfile` + `docker build` + `docker run`)
+
+  Method 4 : Docker Compose (`compose.yml` + `docker-compose up -d`)
+
+
+
+[Deploying a Custom Static Website via Docker Image + Docker Compose]
+
+1. Clone repository & prepare static website folder:
+
+   git clone https://github.com/thawaresameer715-cyber/Linux_Project_ApacheServer.git
+
+   cd Linux_Project_ApacheServer
+
+   unzip "Zay eCommerce website files.zip"
+
+   mv "Zay eCommerce website files" z_ecom
+
+   cd ..
+
+
+
+2. Create `index.html` and `Dockerfile`:
+
+   vim index.html
+
+   # Content: <h1>Only quality people</h1>
+
+
+
+   vim Dockerfile
+
+   # Content:
+
+   FROM nginx
+
+   COPY index.html /usr/share/nginx/html/index.html
+
+   EXPOSE 80
+
+
+
+3. Build the custom Docker image:
+
+   docker build -t myweb:v1 .
+
+   docker images
+
+
+
+4. Update `compose.yml` to use `image: myweb:v1` on port `"85:80"` and deploy:
+
+   docker-compose up -d
+
+   # Access live page on Port 85 ("Only quality people").
+
+
+
+
+
+4. KODEKLOUD HANDS-ON LAB: CLICK-COUNTER + REDIS STACK
+
+--------------------------------------------------------------------------------
+
+Lab URL: https://kodekloud.com/studio/lab/docker/docker_compose
+
+
+
+[Part A: Manual Multi-Container Deployment]
+
+1. Create bridge network:
+
+   docker network create clicknet
+
+
+
+2. Run Redis backend container on `clicknet`:
+
+   docker run -d --name redis --network clicknet redis:alpine
+
+
+
+3. Run Click-Counter frontend app (internal port 5000 -> host port 8085):
+
+   docker run -d \
+
+     --name clickcounter \
+
+     --network clicknet \
+
+     -p 8085:5000 \
+
+     kodekloud/click-counter
+
+
+
+4. Cleanup manual containers & network:
+
+   docker rm -f redis clickcounter
+
+   docker network rm clicknet
+
+
+
+[Part B: Automated Deployment via `compose.yaml`]
+
+  mkdir -p /root/clickcounter && cd /root/clickcounter
+
+  vim compose.yaml
+
+
+
+  services:
+
+    redis:
+
+      image: redis:alpine
+
+    clickcounter:
+
+      image: kodekloud/click-counter
+
+      ports:
+
+        - "8085:5000"
+
+
+
+  # Launch entire stack & auto-network with one command:
+
+  docker compose up -d
+
+
+
+
+
+5. CAPSTONE PROJECT ASSIGNMENT (3-TIER APPLICATION DEPLOYMENT)
+
+--------------------------------------------------------------------------------
+
+- Objective          : Deploy a full 3-Tier Application (Nginx Reverse Proxy + 
+
+                       Django Backend App + Database) using Docker Compose.
+
+- Reference Creator  : Shubham Londhe (TrainWithShubham — Docker Compose 3-Tier)
+
+- Project Repository : https://github.com/thawaresameer715-cyber/django-notes-app.git
+
+- Mini-Project Repo  : https://github.com/thawaresameer715-cyber/Linux_Project_ApacheServer.git
+
+- Reference Playlist : https://www.youtube.com/watch?v=UerT9MtI7II&list=PLI776EGpyNJjEU1CAnpkvtwYuraGAL875
+
+- Submission Deadline: October 26, 2026 (2-Week Capstone Timeline)
+
+================================================================================

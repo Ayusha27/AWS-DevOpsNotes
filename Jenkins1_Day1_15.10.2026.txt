@@ -1,0 +1,197 @@
+================================================================================
+
+           JENKINS CI/CD NOTES — DAY 01 (15.10.2026)
+
+================================================================================
+
+
+
+1. WHAT IS JENKINS? (CORE CONCEPTS & PREREQUISITES)
+
+--------------------------------------------------------------------------------
+
+Definition:
+
+  Jenkins is a leading open-source automation server used to implement 
+
+  Continuous Integration (CI) and Continuous Delivery/Deployment (CD) pipelines. 
+
+  It automates building, testing, and deploying code whenever changes are 
+
+  pushed to version control (such as GitHub).
+
+
+
+[Technical Prerequisites & Server Sizing]
+
+- Runtime Requirement : Java (OpenJDK 17 or OpenJDK 21) is mandatory because 
+
+                        Jenkins is built on Java.
+
+- Default Port        : **Port 8080** (HTTP web dashboard).
+
+- Recommended EC2 Spec: Ubuntu Linux EC2 instance with at least **4 GB RAM** 
+
+                        (e.g., `t2.medium` / `t3.medium`) and **20–30 GB** 
+
+                        EBS root storage (recommended for builds, plugins, 
+
+                        and Docker images).
+
+
+
+[LTS vs. Weekly Release — Interview Question]
+
+- Long Term Support (LTS) : Chosen every 12 weeks as a thoroughly tested, 
+
+                            stable release baseline. **Preferred for production 
+
+                            and enterprise environments.**
+
+- Weekly Release          : Released every week with the newest features and 
+
+                            bug fixes for plugin developers/testing.
+
+
+
+
+
+2. STEP-BY-STEP JENKINS INSTALLATION ON UBUNTU EC2
+
+--------------------------------------------------------------------------------
+
+[Step 1: Launch EC2 & Configure Security Group]
+
+1. Launch an Ubuntu EC2 instance (e.g., `jk-demo`, `t3.medium`, 30 GB storage).
+
+2. Open the instance's **Security Group** -> **Inbound rules** -> **Edit inbound rules**:
+
+   - Rule 1: SSH (Port 22) -> Source: `0.0.0.0/0`
+
+   - Rule 2: Custom TCP -> Port range: **8080** -> Source: `0.0.0.0/0` -> Save.
+
+
+
+[Step 2: Install Java (OpenJDK 21)]
+
+Connect to the EC2 server via SSH / EC2 Instance Connect and run:
+
+  sudo apt update
+
+  sudo apt install fontconfig openjdk-21-jre -y
+
+  java -version
+
+
+
+[Step 3: Add Official Jenkins LTS Repository & Install Jenkins]
+
+Run the official Debian/Ubuntu LTS commands from jenkins.io:
+
+
+
+  sudo wget -O /etc/apt/keyrings/jenkins-keyring.asc \
+
+    https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
+
+
+
+  echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc]" \
+
+    https://pkg.jenkins.io/debian-stable binary/ | sudo tee \
+
+    /etc/apt/sources.list.d/jenkins.list > /dev/null
+
+
+
+  sudo apt update
+
+  sudo apt install jenkins -y
+
+
+
+[Step 4: Verify Jenkins Service Status]
+
+  sudo systemctl status jenkins
+
+  # Confirm status displays: `active (running)` (Press `q` to exit status view).
+
+  # (If stopped, start/enable with: `sudo systemctl enable --now jenkins`)
+
+
+
+
+
+3. INITIAL WEB SETUP WIZARD & UNLOCKING JENKINS
+
+--------------------------------------------------------------------------------
+
+[Step 1: Access Jenkins Dashboard in Browser]
+
+1. Copy the EC2 instance's **Public IPv4 address**.
+
+2. Open Chrome and navigate to:
+
+   http://<EC2-PUBLIC-IP>:8080
+
+   (Lab URL Example: http://54.175.116.137:8080/)
+
+
+
+[Step 2: Retrieve Initial Administrator Password]
+
+1. The "Unlock Jenkins" screen displays the default secret file path:
+
+   `/var/lib/jenkins/secrets/initialAdminPassword`
+
+2. Run the following command in your EC2 terminal to view the password:
+
+   sudo cat /var/lib/jenkins/secrets/initialAdminPassword
+
+3. Copy the 32-character alphanumeric string (e.g., `78cc9e9114674b55b39685c5e3184e37`), 
+
+   paste it into the **Administrator password** box, and click **Continue**.
+
+
+
+[Step 3: Install Suggested Plugins]
+
+- On the "Customize Jenkins" screen, click **Install suggested plugins** 
+
+  (automatically installs Git, Pipeline, GitHub Branch Source, Credentials 
+
+  Binding, Folders, Timestamper, Workspace Cleanup, etc.).
+
+
+
+[Step 4: Create First Admin User]
+
+- Fill in your admin account details and click **Save and Continue** -> 
+
+  **Save and Finish** -> **Start using Jenkins**:
+
+  * Lab Credentials Saved:
+
+      Username : ayusha27
+
+      Password : ayusha@123
+
+  *(Always store your Jenkins admin username and password safely!)*
+
+
+
+
+
+4. JENKINS DAY 01 QUICK REFERENCE COMMANDS
+
+--------------------------------------------------------------------------------
+
+- java -version                                          : Verify Java runtime
+
+- sudo systemctl status jenkins                          : Check Jenkins daemon
+
+- sudo systemctl restart jenkins                         : Restart Jenkins service
+
+- sudo cat /var/lib/jenkins/secrets/initialAdminPassword : Get initial unlock key
+
+================================================================================
