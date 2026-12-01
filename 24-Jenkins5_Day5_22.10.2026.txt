@@ -1,0 +1,85 @@
+================================================================================
+MODULE: JENKINS — SHARED LIBRARIES (REUSABLE GROOVY PIPELINES)
+DATE: October 22, 2026
+TOPIC: Creating Global Trusted Pipeline Libraries in GitHub & Calling Groovy Steps
+================================================================================
+
+1. WHAT IS A JENKINS SHARED LIBRARY?
+--------------------------------------------------------------------------------
+- Purpose:
+  Jenkins Shared Libraries let you write reusable Groovy helper functions once
+  in a central Git repository and import them across multiple Jenkinsfiles,
+  keeping CI/CD pipelines clean and DRY (Don't Repeat Yourself).
+- Standard Directory Convention:
+  * `vars/` is the default root folder Jenkins searches for global pipeline
+    variables/functions (e.g., `vars/hello.groovy` exposes `hello()`).
+
+
+2. STEP 1: CREATE SHARED LIBRARY REPOSITORY ON GITHUB
+--------------------------------------------------------------------------------
+1. Log in to GitHub and create a public repository named `jenkins-shared-libraries`.
+2. Click **+** -> **Create new file**.
+3. Type `vars/hello.groovy` in the filename box (typing `/` automatically
+   creates the `vars` directory; ensure no leading/trailing spaces).
+4. Add the Groovy function and commit to `main`:
+
+     def call() {
+         echo "hello ayusha"
+     }
+
+
+3. STEP 2: REGISTER THE LIBRARY IN JENKINS
+--------------------------------------------------------------------------------
+1. Open Jenkins on your EC2 server (`http://<EC2_PUBLIC_IP>:8080`).
+2. Go to **Manage Jenkins** -> **System**.
+3. Scroll to **Global Trusted Pipeline Libraries** -> Click **Add**:
+   - Name               : `shared` (must match `@Library("shared")` in your script)
+   - Default version    : `main`
+   - Retrieval method   : **Modern SCM** -> **Git**
+   - Project Repository : Paste your `jenkins-shared-libraries.git` URL
+4. Click **Save**.
+
+
+4. STEP 3: CREATE & EXECUTE PIPELINE JOB (`job-sl`)
+--------------------------------------------------------------------------------
+1. From the Jenkins Dashboard, click **New Item**:
+   - Item name: `job-sl`
+   - Type     : **Pipeline** -> Click **OK**
+2. Under **General**, enable **GitHub project** and paste the repository URL.
+3. Under **Pipeline** -> **Script**, enter:
+
+     @Library("shared") _
+     pipeline {
+         agent any
+
+         stages {
+             stage('Hello') {
+                 steps {
+                     echo 'Hello World'
+                 }
+             }
+             stage('running the script') {
+                 steps {
+                     echo 'running script from github SL'
+                     hello()
+                 }
+             }
+         }
+     }
+
+4. Click **Save** -> Click **Build Now**.
+
+
+5. CRITICAL SYNTAX NOTE & VERIFIED RESULT
+--------------------------------------------------------------------------------
+- Trailing Underscore (`@Library("shared") _`):
+  * Omitting `_` after `@Library("shared")` fails the build because `@Library`
+    is a Groovy annotation that must attach to an identifier or statement (`_`).
+- Verified Build Result (`job-sl` Build `#6`):
+  * Stage 1 (`Hello`)              : `143ms` (Green / Success)
+  * Stage 2 (`running the script`) : `146ms` (Green / Success — prints
+    `"hello ayusha"` from `vars/hello.groovy`)
+================================================================================
+```[cite: 77, 78, 79, 80, 81, 82, 83, 84, 89]
+
+---

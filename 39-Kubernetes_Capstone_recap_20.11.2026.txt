@@ -1,0 +1,26 @@
+	
+Steps----->
+	
+Go to VPC → Create VPC → select VPC and more.	
+Set name to project-vpc, keep CIDR block as is, set Availability Zones to 2, Public subnets to 2, Private subnets to 2, NAT gateways to Regional, and click Create VPC (do not touch the default VPC).	
+[MISSING / ADDED] Go to VPC → Internet gateways and delete any manually created unattached IGW (keep project-vpc-igw).	
+[MISSING / ADDED] Go to VPC → Route tables → open the private route table → confirm 0.0.0.0/0 routes to nat-... (NAT Gateway) and both private subnets are associated.	
+Go to EC2 → Auto Scaling Groups → Create Auto Scaling group → click Create a launch template.	
+Set launch template name and description to proj-aws-temp, select Ubuntu, instance type t3.micro, your .pem key pair, and leave subnet as Don't include.	
+Under Security Group, select Create security group, name and describe it proj-aws-SG1, select project-vpc, add inbound rules for SSH (22, 0.0.0.0/0) and HTTP (80, 0.0.0.0/0), and click Create launch template.	
+Back in Create Auto Scaling group, set name to Proj-aws-AS, select proj-aws-temp, select project-vpc, and choose the 2 private subnets.	
+Keep No load balancer, enable Replace unhealthy instances, and [MISSING / FIXED] set Health check grace period to 300 seconds (instead of 30).	
+Set Desired capacity = 2, Min desired = 2, Max = 5, select Target tracking scaling policy with target value 70, skip notifications and tags, and click Create Auto Scaling group.	
+Go to EC2 → Instances, verify the 2 instances have only Private IPs, and rename them private-1 and private-2.	
+Go to EC2 → Instances → Launch instance, set name to BASTIAN HOST, select Ubuntu, t3.micro, and your .pem key pair.	
+Under Network settings, select project-vpc, [MISSING / ADDED] select a public subnet (project-vpc-subnet-public1-...), enable Auto-assign public IP, [MISSING / FIXED] select existing security group proj-aws-SG1, and launch the instance.	
+SSH into BASTIAN HOST from your local terminal and run sudo hostnamectl set-hostname bastian-host.	
+From your local terminal in the .pem folder, upload the key: scp -i your-key.pem your-key.pem ubuntu@<BASTION-PUBLIC-IP>:/home/ubuntu/ and verify with ls on the Bastion Host.	
+On the Bastion Host, set permissions (sudo chmod 400 your-key.pem or 700) and SSH into private-1: ssh -i your-key.pem ubuntu@<PRIVATE-1-IP>.	
+[MISSING / FIXED] Run sudo apt update FIRST, then sudo apt install -y apache2 on private-1.	
+[MISSING / ADDED] Repeat Steps 16–17 on private-2 (ssh -i your-key.pem ubuntu@<PRIVATE-2-IP> → sudo apt update && sudo apt install -y apache2).	secure shell
+Go to EC2 → Target Groups → Create target group, select Instances, name it proj-aws-tg, select project-vpc, click Next, select only private-1 and private-2, click Include as pending below, and click Create target group.	
+Go to EC2 → Load Balancers → Create load balancer → Application Load Balancer, set scheme to Internet-facing, select project-vpc, and [MISSING / ADDED] select the 2 public subnets (project-vpc-subnet-public1-... and public2-...).	why public because  to recieve traffic from users. and for that we need internet gatways and public subnet have internet gateways
+Select security group proj-aws-SG1 (unselect default), [MISSING / ADDED] set Listener HTTP:80 default action to Forward to proj-aws-tg, and click Create load balancer.	
+[MISSING / ADDED] Go to EC2 → Auto Scaling Groups → Proj-aws-AS → Load balancing → Edit → attach proj-aws-tg → Update.	
+[MISSING / ADDED] Wait for private-1 and private-2 to show Healthy in proj-aws-tg, then open http://<ALB-DNS-NAME> in your browser.	

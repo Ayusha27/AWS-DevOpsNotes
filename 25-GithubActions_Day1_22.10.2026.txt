@@ -1,0 +1,70 @@
+GitHub Actions — Day 1 (`github_actions_day01.txt`)**
+
+```text
+================================================================================
+MODULE: GITHUB ACTIONS — DAY 1 (INTRODUCTION & AUTOMATED CI WORKFLOWS)
+DATE: October 22, 2026
+TOPIC: Event-Driven Workflows, YAML Structure & GitHub-Hosted Ubuntu Runners
+================================================================================
+
+1. WHAT IS GITHUB ACTIONS?
+--------------------------------------------------------------------------------
+- Overview:
+  GitHub Actions is GitHub's native CI/CD platform (specific to GitHub
+  repositories, unlike self-hosted/universal tools such as Jenkins).
+- How It Works:
+  * Workflows are defined as YAML files inside `.github/workflows/`.
+  * They trigger automatically on GitHub repository events (`push`,
+    `pull_request`, schedule, or manual dispatch) and execute jobs on
+    GitHub-hosted virtual runners (such as `ubuntu-latest`).
+
+
+2. STEP-BY-STEP LAB (`Ayusha27/github-actions-workflow-ayusha`)
+--------------------------------------------------------------------------------
+1. Create a new GitHub repository (`github-actions-workflow-ayusha`).
+2. Click the **Actions** tab -> Click **set up a workflow yourself**.
+3. Name the workflow file `.github/workflows/main.yml` and add:
+
+     name: Ayusha Nayak
+
+     on:
+       push:
+         branches: [main]
+
+     jobs:
+       demo:
+         runs-on: ubuntu-latest
+
+         steps:
+           - name: Greeting
+             run: echo "Hello Ayusha from github action workflow"
+
+4. Click **Commit changes** to `main`.
+
+
+3. KEY WORKFLOW COMPONENTS EXPLAINED
+--------------------------------------------------------------------------------
+- `name`          : Display name of the workflow in the Actions tab (`Ayusha Nayak`).
+- `on.push`       : Trigger condition — runs automatically whenever a commit is
+                    pushed to the `main` branch.
+- `jobs.demo`     : Defines a job named `demo`.
+- `runs-on`       : Specifies the runner environment (`ubuntu-latest`).
+- `steps`         : Sequential tasks executed inside the runner (`run:` executes
+                    shell commands).
+
+
+4. VERIFIED EXECUTION OUTPUT (FROM WORKFLOW RUN #2)
+--------------------------------------------------------------------------------
+- Repository : `Ayusha27/github-actions-workflow-ayusha`
+- Workflow   : `main.yml` (`Ayusha Nayak`)
+- Trigger    : Push to `main` (`Add new line with '1111' to text.txt`)
+- Status     : Success (`7s` total duration)
+- Job Log (`demo` — `3s`):
+  * `Set up job`   -> Provisioned GitHub runner (`2.338.0`)
+  * `Greeting`     -> `Run echo "Hello Ayusha from github action workflow"`
+                   -> Output: `Hello Ayusha from github action workflow`
+  * `Complete job` -> Cleaned up runner processes
+================================================================================
+```[cite: 85, 86, 87, 88]
+
+Let me know if you'd like to add any more modules or generate a master `README.md` index for your entire DevOps & Cloud GitHub repository!
